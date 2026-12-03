@@ -20,7 +20,7 @@ Express 5 Server (Node 24 LTS)
 
 ## 2. Data Model & Persistence
 
-Defined in `server/src/models/User.js` and `server/src/models/Document.js`:
+Defined in `server/src/models/User.js`, `server/src/models/Document.js`, and `server/src/models/Comment.js`:
 
 - **`User`**: `{ email (unique, lowercase), name, passwordHash (bcryptjs), timestamps }`
 - **`Document`**: `{ title (1–200 chars, default "Untitled document"), content (sanitized HTML string, default ""), owner (ObjectId<User>, indexed), sharedWith ([{ user: ObjectId<User>, role: 'editor' | 'commenter' | 'viewer' }], indexed on sharedWith.user), versions ([{ title, content, savedBy, label, createdAt }], capped at last 15 snapshots), timestamps }`
@@ -53,8 +53,8 @@ List queries (`GET /api/docs`) project out `content` and sort by `updatedAt` des
 ## 5. Prioritization & Tradeoffs
 
 - **Optimistic concurrency (`409`) instead of WebSockets/CRDTs:** Rather than introducing stateful WebSockets or silent last-write-wins data loss, `PATCH /api/docs/:id` checks `expectedUpdatedAt` atomically (with strictly monotonic millisecond advancement) and returns `409 Conflict` when another collaborator saved first. The editor surfaces an inline **Reload latest / Overwrite with mine** banner while keeping the stack stateless over HTTP.
-- **Stretch enhancements delivered:** Role-based sharing (`owner` / `editor` / `viewer`), Markdown export (`GET /api/docs/:id/export?format=md`) + `@media print` PDF support, capped version history with restore, and sidebar comments/suggestions (accepting a suggestion captures a `Before accepted suggestion` snapshot automatically).
-- **What I would build next (2–4 hours):**
+- **Enhancements delivered:** Role-based sharing (`owner` / `editor` / `commenter` / `viewer`), Markdown export (`GET /api/docs/:id/export?format=md`) + `@media print` PDF support, capped version history with restore, and sidebar comments/suggestions (accepting a suggestion captures a `Before accepted suggestion` snapshot automatically).
+- **What I would build next:**
   1. Real-time collaborative editing and live presence cursors via Yjs CRDTs + WebSockets.
   2. Inline ProseMirror comment/suggestion range markers.
   3. Server-side `.docx` export.

@@ -52,3 +52,7 @@ This log tracks AI usage per wave (what was generated, what was changed or rejec
 ## Role Upgrade (`commenter` / "Can comment")
 - **Generated:** Added `'commenter'` permission tier alongside `'editor'` and `'viewer'` (`canComment` helper in `Document.js`, Zod enum + `canComment` flag in `documents.js`, comment/suggestion access guards in `docExtras.js`, `Can comment` option & badges in `ShareDialog.jsx`, `Home.jsx`, `Editor.jsx`, and `CommentsSidebar.jsx`).
 - **Verified:** Updated tests 6 and 10 in `server/test/documents.test.js`; `npm test` (10/10 passing) and `npm run build` green.
+
+## Polish & Doc Sync (Password Toggle + Documentation Alignment)
+- **Generated:** Password visibility eye/eye-off toggle in `client/src/pages/Login.jsx` & `client/src/styles.css`; synced `AGENTS.md`, `README.md`, `SUBMISSION.md`, `docs/ARCHITECTURE.md`, and `docs/AI_WORKFLOW.md` with the final feature set (`commenter` role, export, version history, comments/suggestions, live Railway URL) and removed all timebox/budget phrasing.
+- **Verified:** `npm test` (10/10 passing), `npm run build` (154 modules), and `git grep` check confirming zero timebox references or hardcoded secrets.

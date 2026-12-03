@@ -7,8 +7,8 @@
 - **Architecture note:** [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)
 - **AI workflow note:** [`docs/AI_WORKFLOW.md`](./docs/AI_WORKFLOW.md) (detailed per-wave log in [`docs/AI_LOG.md`](./docs/AI_LOG.md))
 - **Live product URL:** `https://ajaia-docs-production-d85b6f79.up.railway.app`
-- **Walkthrough video URL:** `https://ajaia-docs-production-d85b6f79.up.railway.app`
-- **Screenshots / Demo GIF:** `[TODO: ADD IF NEEDED OR NOTE SINGLE-COMMAND SETUP]`
+- **Walkthrough video URL:** `https://www.loom.com/share/73e8a58cc4ae472bb8ae8269d7eb5ac4`
+- **Setup notes:** Single-command local dev (`npm run dev`) and containerized Railway deployment (`Dockerfile` + `railway.json`); no extra setup steps required.
 
 ## Test Credentials (Seeded Users)
 
@@ -21,7 +21,7 @@
 
 ## What Is Working
 
-- Cookie-authenticated login/logout/session persistence (`/api/auth/*`) with rate-limited login and bcrypt password hashing.
+- Cookie-authenticated login/logout/session persistence (`/api/auth/*`, with password visibility toggle) with rate-limited login and bcrypt password hashing.
 - Document creation, listing (**My documents** vs **Shared with me**), renaming, rich-text editing (Tiptap 3: bold, italic, underline, H1–H3, bullet & numbered lists), debounced autosave with status + retry, **optimistic concurrency protection** (`expectedUpdatedAt` -> `409` with inline **Reload latest / Overwrite** resolution), and owner-only deletion.
 - Server-side file import for `.txt`, `.md`, and `.docx` (max 2 MB) converted into sanitized HTML documents, plus **Export to Markdown (`.md`)** and print-formatted **Print / PDF**.
 - Owner-controlled **role-based sharing** by email (`editor`, `commenter`, or `viewer`), live role updates, and revocation (`404` for unauthorized access, `403` for viewer comment/edit attempts or non-owner share/delete).
@@ -34,7 +34,7 @@
 - Real-time CRDT character streaming / WebSockets / live presence cursors (intentionally deprioritized to avoid stateful socket complexity on single-instance free hosting; replaced with stateless HTTP `409` conflict detection).
 - User sign-up, password reset, binary file attachments, dark mode, and i18n.
 
-## What I Would Build Next (With Another 2–4 Hours)
+## What I Would Build Next
 
 1. Real-time multi-cursor editing and presence indicators using Yjs CRDTs over WebSockets.
 2. Inline ProseMirror decorations highlighting active comments/suggestions directly inside the editor text.

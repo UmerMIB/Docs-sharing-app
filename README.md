@@ -1,13 +1,13 @@
 # Ajaia Docs
 
-A lightweight collaborative document editor built on the MERN stack (MongoDB, Express 5, React 19, Node 24 LTS) with Tiptap 3 rich-text editing, server-side file import, and owner/editor document sharing.
+A lightweight collaborative document editor built on the MERN stack (MongoDB, Express 5, React 19, Node 24 LTS) with Tiptap 3 rich-text editing, server-side file import/export, version history, comments & suggestions, and role-based document sharing.
 
-- **Live URL:** `[TODO: INSERT RAILWAY LIVE URL]`
+- **Live URL:** `https://ajaia-docs-production-d85b6f79.up.railway.app`
 - **Hosting:** Deployed as a single containerized Node 24 LTS service on Railway (`railway.json` + `Dockerfile`) with health checks on `/api/health`.
 
 ## Features Built
 
-- **Authentication:** Seeded accounts with email + password login, bcryptjs hashing, and JWT stored in an `httpOnly`, `sameSite: 'lax'` cookie (`secure` in production). Login is rate-limited.
+- **Authentication:** Seeded accounts with email + password login (including password visibility toggle), bcryptjs hashing, and JWT stored in an `httpOnly`, `sameSite: 'lax'` cookie (`secure` in production). Login is rate-limited.
 - **Document Management & Conflict Safety:** Create, rename (autosaves on blur/Enter), edit, autosave (~800 ms debounce with `Saving… / Saved / Save failed (retry)` indicator), reopen, and delete (owner only with inline confirmation). Saves include an **optimistic concurrency check** (`expectedUpdatedAt` -> `409 Conflict`) so collaborators get an inline **Reload latest / Overwrite with mine** prompt instead of silently clobbering each other's edits.
 - **Rich-Text Editor:** Tiptap 3 toolbar supporting **Bold**, *Italic*, <u>Underline</u>, Headings (`H1`, `H2`, `H3`), bullet lists, and numbered lists.
 - **File Import & Export:** Upload `.txt`, `.md`, or `.docx` files (**max 2 MB**) to convert them on the server into new editable documents (only sanitized HTML is persisted in MongoDB). Export any accessible document back to **Markdown (`.md`)** via `GET /api/docs/:id/export?format=md`, or print/save to **PDF** via clean print stylesheets (`Print / PDF`).
