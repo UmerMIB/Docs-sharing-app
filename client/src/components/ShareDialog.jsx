@@ -1,6 +1,18 @@
 import { useEffect, useState } from 'react';
 import { shareDoc, unshareDoc } from '../api.js';
 
+const ROLE_LABELS = {
+  editor: 'can edit',
+  commenter: 'can comment',
+  viewer: 'view only',
+};
+
+const ROLE_TITLES = {
+  editor: 'Editor',
+  commenter: 'Commenter',
+  viewer: 'Viewer',
+};
+
 export default function ShareDialog({ doc, onUpdated, onClose }) {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('editor');
@@ -33,7 +45,7 @@ export default function ShareDialog({ doc, onUpdated, onClose }) {
       const updated = await shareDoc(doc.id, trimmed, role);
       onUpdated(updated);
       setEmail('');
-      setSuccess(`Shared with ${trimmed} (${role === 'viewer' ? 'view only' : 'can edit'}).`);
+      setSuccess(`Shared with ${trimmed} (${ROLE_LABELS[role] || 'can edit'}).`);
     } catch (err) {
       setError(err.message || 'Failed to share document');
     } finally {
@@ -48,9 +60,7 @@ export default function ShareDialog({ doc, onUpdated, onClose }) {
     try {
       const updated = await shareDoc(doc.id, user.email, nextRole);
       onUpdated(updated);
-      setSuccess(
-        `Updated ${user.name || user.email} to ${nextRole === 'viewer' ? 'Viewer' : 'Editor'}.`
-      );
+      setSuccess(`Updated ${user.name || user.email} to ${ROLE_TITLES[nextRole] || 'Editor'}.`);
     } catch (err) {
       setError(err.message || 'Failed to update role');
     } finally {
@@ -139,6 +149,7 @@ export default function ShareDialog({ doc, onUpdated, onClose }) {
             disabled={sharing}
           >
             <option value="editor">Can edit</option>
+            <option value="commenter">Can comment</option>
             <option value="viewer">Can view</option>
           </select>
           <button type="submit" className="btn btn-primary" disabled={sharing}>
@@ -161,12 +172,13 @@ export default function ShareDialog({ doc, onUpdated, onClose }) {
                   <div className="share-item-actions">
                     <select
                       className="share-role-select share-role-select-sm"
-                      value={user.role === 'viewer' ? 'viewer' : 'editor'}
+                      value={['editor', 'commenter', 'viewer'].includes(user.role) ? user.role : 'editor'}
                       onChange={(e) => handleRoleChange(user, e.target.value)}
                       aria-label={`Role for ${user.name || user.email}`}
                       disabled={updatingId === user.id || removingId === user.id}
                     >
                       <option value="editor">Editor</option>
+                      <option value="commenter">Commenter</option>
                       <option value="viewer">Viewer</option>
                     </select>
                     <button

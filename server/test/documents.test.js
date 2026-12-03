@@ -210,6 +210,7 @@ describe('Documents API', () => {
     expect(carolGet.status).toBe(200);
     expect(carolGet.body.role).toBe('viewer');
     expect(carolGet.body.canEdit).toBe(false);
+    expect(carolGet.body.canComment).toBe(false);
     expect(carolGet.body.isOwner).toBe(false);
 
     const carolList = await carolAgent.get('/api/docs');
@@ -221,6 +222,28 @@ describe('Documents API', () => {
       .patch(`/api/docs/${docId}`)
       .send({ content: '<p>Unauthorized viewer edit</p>' });
     expect(carolPatchBlocked.status).toBe(403);
+
+    const carolCommentBlocked = await carolAgent
+      .post(`/api/docs/${docId}/comments`)
+      .send({ type: 'comment', body: 'Viewer cannot comment' });
+    expect(carolCommentBlocked.status).toBe(403);
+
+    const upgradeCommenter = await aliceAgent
+      .post(`/api/docs/${docId}/share`)
+      .send({ email: carol.email, role: 'commenter' });
+    expect(upgradeCommenter.status).toBe(200);
+    expect(upgradeCommenter.body.sharedWith[0].role).toBe('commenter');
+
+    const carolCommenterGet = await carolAgent.get(`/api/docs/${docId}`);
+    expect(carolCommenterGet.status).toBe(200);
+    expect(carolCommenterGet.body.role).toBe('commenter');
+    expect(carolCommenterGet.body.canEdit).toBe(false);
+    expect(carolCommenterGet.body.canComment).toBe(true);
+
+    const commenterPatchBlocked = await carolAgent
+      .patch(`/api/docs/${docId}`)
+      .send({ content: '<p>Commenter cannot edit directly</p>' });
+    expect(commenterPatchBlocked.status).toBe(403);
 
     const carolShareBlocked = await carolAgent
       .post(`/api/docs/${docId}/share`)
@@ -375,6 +398,18 @@ describe('Documents API', () => {
       .post(`/api/docs/${docId}/share`)
       .send({ email: bob.email, role: 'editor' });
 
+    // Viewer cannot post comments or suggestions
+    const viewerPostBlocked = await carolAgent.post(`/api/docs/${docId}/comments`).send({
+      type: 'comment',
+      body: 'Viewer comment blocked',
+    });
+    expect(viewerPostBlocked.status).toBe(403);
+
+    // Upgrade Carol to commenter -> can post comments & suggestions
+    await aliceAgent
+      .post(`/api/docs/${docId}/share`)
+      .send({ email: carol.email, role: 'commenter' });
+
     const carolSuggestion = await carolAgent.post(`/api/docs/${docId}/comments`).send({
       type: 'suggestion',
       quotedText: 'Friday morning',
@@ -384,11 +419,11 @@ describe('Documents API', () => {
     expect(carolSuggestion.status).toBe(201);
     const suggestionId = carolSuggestion.body.id;
 
-    // Viewer cannot accept their own suggestion
-    const viewerAccept = await carolAgent
+    // Commenter cannot accept their own suggestion
+    const commenterAccept = await carolAgent
       .patch(`/api/docs/${docId}/comments/${suggestionId}`)
       .send({ status: 'accepted' });
-    expect(viewerAccept.status).toBe(403);
+    expect(commenterAccept.status).toBe(403);
 
     // Editor cannot delete another user's comment
     const bobDeleteCarol = await bobAgent.delete(`/api/docs/${docId}/comments/${suggestionId}`);
@@ -402,7 +437,7 @@ describe('Documents API', () => {
     expect(accepted.body.comment.status).toBe('accepted');
     expect(accepted.body.doc.content).toBe('<p>Ship on Thursday afternoon.</p>');
 
-    // Viewer can add and delete their own general comment
+    // Commenter can add and delete their own general comment
     const noteRes = await carolAgent.post(`/api/docs/${docId}/comments`).send({
       type: 'comment',
       body: 'Looks great now!',

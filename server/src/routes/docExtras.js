@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { Document, canAccess, canEdit, isOwner } from '../models/Document.js';
+import { Document, canAccess, canComment, canEdit, isOwner } from '../models/Document.js';
 import { Comment } from '../models/Comment.js';
 import { requireAuth } from '../middleware/auth.js';
 import { AppError } from '../middleware/error.js';
@@ -202,7 +202,10 @@ router.get('/:id/comments', async (req, res) => {
 });
 
 router.post('/:id/comments', async (req, res) => {
-  await loadAccessibleDoc(req.params.id, req.user.id, 'owner sharedWith');
+  const doc = await loadAccessibleDoc(req.params.id, req.user.id, 'owner sharedWith');
+  if (!canComment(doc, req.user.id)) {
+    throw new AppError(403, 'View-only access: commenting requires Comment or Edit permission');
+  }
   const payload = createCommentSchema.parse(req.body ?? {});
 
   const created = await Comment.create({
@@ -285,7 +288,7 @@ router.patch('/:id/comments/:commentId', async (req, res) => {
     });
   }
 
-  if (!canEdit(doc, req.user.id) && String(comment.author) !== req.user.id) {
+  if (!canEdit(doc, req.user.id) && !(canComment(doc, req.user.id) && String(comment.author) === req.user.id)) {
     throw new AppError(403, 'Not authorized to update this comment');
   }
 
@@ -304,7 +307,7 @@ router.delete('/:id/comments/:commentId', async (req, res) => {
   if (!comment) {
     throw new AppError(404, 'Comment not found');
   }
-  if (!isOwner(doc, req.user.id) && String(comment.author) !== req.user.id) {
+  if (!isOwner(doc, req.user.id) && !(canComment(doc, req.user.id) && String(comment.author) === req.user.id)) {
     throw new AppError(403, 'Only the comment author or document owner can delete this comment');
   }
 

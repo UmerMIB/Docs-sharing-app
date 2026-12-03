@@ -23,7 +23,7 @@ Express 5 Server (Node 24 LTS)
 Defined in `server/src/models/User.js` and `server/src/models/Document.js`:
 
 - **`User`**: `{ email (unique, lowercase), name, passwordHash (bcryptjs), timestamps }`
-- **`Document`**: `{ title (1–200 chars, default "Untitled document"), content (sanitized HTML string, default ""), owner (ObjectId<User>, indexed), sharedWith ([{ user: ObjectId<User>, role: 'editor' | 'viewer' }], indexed on sharedWith.user), versions ([{ title, content, savedBy, label, createdAt }], capped at last 15 snapshots), timestamps }`
+- **`Document`**: `{ title (1–200 chars, default "Untitled document"), content (sanitized HTML string, default ""), owner (ObjectId<User>, indexed), sharedWith ([{ user: ObjectId<User>, role: 'editor' | 'commenter' | 'viewer' }], indexed on sharedWith.user), versions ([{ title, content, savedBy, label, createdAt }], capped at last 15 snapshots), timestamps }`
 - **`Comment`**: `{ document (ObjectId<Document>, indexed), author (ObjectId<User>), type ('comment' | 'suggestion'), quotedText, suggestedText, body, status ('open' | 'resolved' | 'accepted'), timestamps }`
 
 List queries (`GET /api/docs`) project out `content` and sort by `updatedAt` descending, returning `{ owned, shared }` with populated `owner` metadata and the caller's resolved `role` on shared items.
@@ -31,10 +31,11 @@ List queries (`GET /api/docs`) project out `content` and sort by `updatedAt` des
 ## 3. Security & Role-Based Access Control
 
 - **Authentication:** `POST /api/auth/login` validates input with Zod, compares bcrypt hashes, and issues a 7-day JWT in an `httpOnly`, `sameSite: 'lax'` cookie (`secure` in `production`). Login is protected by `express-rate-limit`.
-- **Authorization (`getRole`, `canAccess`, `canEdit`, `isOwner`):**
-  - `getRole(doc, userId)` resolves `'owner' | 'editor' | 'viewer' | null` from one place in `server/src/models/Document.js`.
+- **Authorization (`getRole`, `canAccess`, `canEdit`, `canComment`, `isOwner`):**
+  - `getRole(doc, userId)` resolves `'owner' | 'editor' | 'commenter' | 'viewer' | null` from one place in `server/src/models/Document.js`.
   - Users with `null` role receive **`404 Not Found`** (never `403`) on `GET`, `PATCH`, `DELETE`, and share endpoints so document IDs cannot be enumerated.
-  - Collaborators with `viewer` role can open and read the document (`canEdit: false`, read-only Tiptap view with toolbar hidden), and receive **`403 Forbidden`** on `PATCH /api/docs/:id`.
+  - Collaborators with `viewer` role can open and read the document (`canEdit: false`, `canComment: false`, read-only Tiptap view) and receive **`403 Forbidden`** on edits or comments.
+  - Collaborators with `commenter` role can post comments/suggestions (`canComment: true`, `canEdit: false`) while receiving **`403 Forbidden`** on `PATCH`, version mutations, or accepting suggestions.
   - Collaborators with `editor` role can read and `PATCH` content/title, while owner-only actions (`DELETE`, `POST /share`, `DELETE /share/:userId`) return **`403 Forbidden`** to non-owners.
 - **HTML Sanitization:** Every write (`PATCH /api/docs/:id`) and import (`POST /api/docs/import`) passes HTML through `sanitizeContent()` (`server/src/lib/sanitize.js`), allowing only `p, h1, h2, h3, strong, em, u, s, ul, ol, li, br, blockquote, code, pre` with `allowedAttributes: {}`.
 - **Fail-Fast Config & No Hardcoded Secrets:** `server/src/config.js` loads `.env` via Node 24's `process.loadEnvFile` and validates all environment variables at boot with Zod. Passwords never appear in source code; `seed.js` reads `SEED_PASSWORD` on demand via `getSeedPassword()`.

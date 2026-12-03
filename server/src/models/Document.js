@@ -9,7 +9,7 @@ const shareEntrySchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['editor', 'viewer'],
+      enum: ['editor', 'commenter', 'viewer'],
       default: 'editor',
       required: true,
     },
@@ -83,8 +83,10 @@ function toIdString(value) {
   return String(value._id ?? value);
 }
 
+const SHARE_ROLES = new Set(['editor', 'commenter', 'viewer']);
+
 /**
- * Resolves the user's effective role on a document: 'owner' | 'editor' | 'viewer' | null.
+ * Resolves the user's effective role on a document: 'owner' | 'editor' | 'commenter' | 'viewer' | null.
  */
 export function getRole(doc, userId) {
   if (!doc || !userId) return null;
@@ -93,7 +95,7 @@ export function getRole(doc, userId) {
   if (!Array.isArray(doc.sharedWith)) return null;
   const match = doc.sharedWith.find((entry) => toIdString(entry?.user ?? entry) === targetId);
   if (!match) return null;
-  return match.role === 'viewer' ? 'viewer' : 'editor';
+  return SHARE_ROLES.has(match.role) ? match.role : 'editor';
 }
 
 export function isOwner(doc, userId) {
@@ -107,6 +109,11 @@ export function canAccess(doc, userId) {
 export function canEdit(doc, userId) {
   const role = getRole(doc, userId);
   return role === 'owner' || role === 'editor';
+}
+
+export function canComment(doc, userId) {
+  const role = getRole(doc, userId);
+  return role === 'owner' || role === 'editor' || role === 'commenter';
 }
 
 export const Document = mongoose.model('Document', documentSchema);

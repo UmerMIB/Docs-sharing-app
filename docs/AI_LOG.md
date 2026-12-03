@@ -48,3 +48,7 @@ This log tracks AI usage per wave (what was generated, what was changed or rejec
 - **Generated:** `Comment.js` model, `versions` snapshots on `Document.js`, `exportMarkdown.js` (handling Tiptap `<li><p>` lists and preserving `<u>`), `docExtras.js` routes (`/export`, `/versions`, `/comments`), `HistoryDialog.jsx`, `CommentsSidebar.jsx`, `@media print` CSS, and integration tests 8–10.
 - **Adjusted/Fixed:** Fixed regex ordering in `exportMarkdown.js` so `<u>` tags and inline `<code>` spans aren't stripped by tag-cleanup pass; prevented duplicate `.comment-suggestion` CSS class collision on card vs replacement text; flushed debounced autosave before Markdown export/checkpoint creation.
 - **Verified:** `npm test` (10/10 passing), `npm run build` (clean Vite build), and production-mode server verification.
+
+## Role Upgrade (`commenter` / "Can comment")
+- **Generated:** Added `'commenter'` permission tier alongside `'editor'` and `'viewer'` (`canComment` helper in `Document.js`, Zod enum + `canComment` flag in `documents.js`, comment/suggestion access guards in `docExtras.js`, `Can comment` option & badges in `ShareDialog.jsx`, `Home.jsx`, `Editor.jsx`, and `CommentsSidebar.jsx`).
+- **Verified:** Updated tests 6 and 10 in `server/test/documents.test.js`; `npm test` (10/10 passing) and `npm run build` green.

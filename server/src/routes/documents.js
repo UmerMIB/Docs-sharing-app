@@ -2,7 +2,7 @@ import { Router } from 'express';
 import mongoose from 'mongoose';
 import multer from 'multer';
 import { z } from 'zod';
-import { Document, canAccess, canEdit, getRole, isOwner } from '../models/Document.js';
+import { Document, canAccess, canComment, canEdit, getRole, isOwner } from '../models/Document.js';
 import { Comment } from '../models/Comment.js';
 import { User } from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -28,10 +28,16 @@ const updateDocSchema = z.object({
   expectedUpdatedAt: z.string().min(1).optional(),
 });
 
+const VALID_SHARE_ROLES = new Set(['editor', 'commenter', 'viewer']);
+
 const shareSchema = z.object({
   email: z.string().trim().email(),
-  role: z.enum(['editor', 'viewer']).default('editor'),
+  role: z.enum(['editor', 'commenter', 'viewer']).default('editor'),
 });
+
+function normalizeRole(role) {
+  return VALID_SHARE_ROLES.has(role) ? role : 'editor';
+}
 
 export function serializeUser(user) {
   return {
@@ -45,7 +51,7 @@ function serializeCollaborator(entry) {
   const user = entry.user ?? entry;
   return {
     ...serializeUser(user),
-    role: entry.role === 'viewer' ? 'viewer' : 'editor',
+    role: normalizeRole(entry.role),
   };
 }
 
@@ -60,6 +66,7 @@ export function serializeFullDoc(doc, userId) {
     role,
     isOwner: role === 'owner',
     canEdit: role === 'owner' || role === 'editor',
+    canComment: canComment(doc, userId),
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
   };
@@ -293,7 +300,7 @@ router.post('/:id/share', async (req, res) => {
 
   const normalized = (existing.sharedWith || []).map((entry) => ({
     user: entry.user ?? entry,
-    role: entry.role === 'viewer' ? 'viewer' : 'editor',
+    role: normalizeRole(entry.role),
   }));
   const idx = normalized.findIndex((entry) => String(entry.user) === String(target._id));
   if (idx >= 0) {
@@ -324,7 +331,7 @@ router.delete('/:id/share/:userId', async (req, res) => {
   const filtered = (existing.sharedWith || [])
     .map((entry) => ({
       user: entry.user ?? entry,
-      role: entry.role === 'viewer' ? 'viewer' : 'editor',
+      role: normalizeRole(entry.role),
     }))
     .filter((entry) => String(entry.user) !== String(req.params.userId));
 

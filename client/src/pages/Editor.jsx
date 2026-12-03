@@ -25,6 +25,7 @@ export default function Editor() {
   const [openCommentsCount, setOpenCommentsCount] = useState(0);
 
   const canEdit = doc ? doc.canEdit !== false : false;
+  const canComment = doc ? doc.canComment !== false : false;
 
   const mountedRef = useRef(true);
   const docIdRef = useRef(id);
@@ -293,8 +294,20 @@ export default function Editor() {
     );
   }
 
-  const badgeClass = doc.isOwner ? 'badge-owner' : canEdit ? 'badge-shared' : 'badge-viewer';
-  const badgeLabel = doc.isOwner ? 'Owner' : canEdit ? 'Editor' : 'View only';
+  const badgeClass = doc.isOwner
+    ? 'badge-owner'
+    : canEdit
+    ? 'badge-shared'
+    : canComment
+    ? 'badge-commenter'
+    : 'badge-viewer';
+  const badgeLabel = doc.isOwner
+    ? 'Owner'
+    : canEdit
+    ? 'Editor'
+    : canComment
+    ? 'Commenter'
+    : 'View only';
 
   return (
     <div className="editor-shell">
@@ -401,6 +414,7 @@ export default function Editor() {
             docId={doc.id}
             isOwner={doc.isOwner}
             canEdit={canEdit}
+            canComment={canComment}
             getSelectionText={getSelectionText}
             onDocApplied={applyExternalDoc}
             onCountChange={setOpenCommentsCount}

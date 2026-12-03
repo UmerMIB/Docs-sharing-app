@@ -13,6 +13,7 @@ export default function CommentsSidebar({
   docId,
   isOwner,
   canEdit,
+  canComment,
   getSelectionText,
   onDocApplied,
   onCountChange,
@@ -136,62 +137,68 @@ export default function CommentsSidebar({
         </div>
       )}
 
-      <form className="comment-form" onSubmit={handleSubmit}>
-        <div className="mode-tabs">
-          <button
-            type="button"
-            className={`mode-tab ${mode === 'comment' ? 'is-active' : ''}`}
-            onClick={() => setMode('comment')}
-          >
-            Comment
-          </button>
-          <button
-            type="button"
-            className={`mode-tab ${mode === 'suggestion' ? 'is-active' : ''}`}
-            onClick={() => setMode('suggestion')}
-          >
-            Suggest edit
-          </button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={handleUseSelection}>
-            Use selection
-          </button>
-        </div>
+      {canComment ? (
+        <form className="comment-form" onSubmit={handleSubmit}>
+          <div className="mode-tabs">
+            <button
+              type="button"
+              className={`mode-tab ${mode === 'comment' ? 'is-active' : ''}`}
+              onClick={() => setMode('comment')}
+            >
+              Comment
+            </button>
+            <button
+              type="button"
+              className={`mode-tab ${mode === 'suggestion' ? 'is-active' : ''}`}
+              onClick={() => setMode('suggestion')}
+            >
+              Suggest edit
+            </button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={handleUseSelection}>
+              Use selection
+            </button>
+          </div>
 
-        {(mode === 'suggestion' || quotedText) && (
-          <input
-            type="text"
-            value={quotedText}
-            onChange={(e) => setQuotedText(e.target.value)}
-            placeholder="Target text in doc (optional)"
-            maxLength={500}
-            aria-label="Quoted text"
-          />
-        )}
+          {(mode === 'suggestion' || quotedText) && (
+            <input
+              type="text"
+              value={quotedText}
+              onChange={(e) => setQuotedText(e.target.value)}
+              placeholder="Target text in doc (optional)"
+              maxLength={500}
+              aria-label="Quoted text"
+            />
+          )}
 
-        {mode === 'suggestion' && (
+          {mode === 'suggestion' && (
+            <textarea
+              rows={2}
+              value={suggestedText}
+              onChange={(e) => setSuggestedText(e.target.value)}
+              placeholder="Suggested replacement or addition…"
+              maxLength={1000}
+              required
+            />
+          )}
+
           <textarea
             rows={2}
-            value={suggestedText}
-            onChange={(e) => setSuggestedText(e.target.value)}
-            placeholder="Suggested replacement or addition…"
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            placeholder={mode === 'suggestion' ? 'Reason for suggestion (optional)…' : 'Add a comment…'}
             maxLength={1000}
-            required
+            required={mode === 'comment'}
           />
-        )}
 
-        <textarea
-          rows={2}
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          placeholder={mode === 'suggestion' ? 'Reason for suggestion (optional)…' : 'Add a comment…'}
-          maxLength={1000}
-          required={mode === 'comment'}
-        />
-
-        <button type="submit" className="btn btn-primary btn-sm" disabled={submitting}>
-          {submitting ? 'Posting…' : mode === 'suggestion' ? 'Post suggestion' : 'Post comment'}
-        </button>
-      </form>
+          <button type="submit" className="btn btn-primary btn-sm" disabled={submitting}>
+            {submitting ? 'Posting…' : mode === 'suggestion' ? 'Post suggestion' : 'Post comment'}
+          </button>
+        </form>
+      ) : (
+        <p className="share-empty">
+          View-only access. Ask the owner for Comment or Edit access to post comments or suggestions.
+        </p>
+      )}
 
       <div className="filter-tabs">
         <button
@@ -219,8 +226,8 @@ export default function CommentsSidebar({
       ) : (
         <ul className="comment-list">
           {visible.map((c) => {
-            const canDelete = isOwner || c.author?.id === user?.id;
-            const canResolve = canEdit || c.author?.id === user?.id;
+            const canDelete = isOwner || (canComment && c.author?.id === user?.id);
+            const canResolve = canEdit || (canComment && c.author?.id === user?.id);
             return (
               <li key={c.id} className={`comment-card comment-${c.type}`}>
                 <div className="comment-meta">

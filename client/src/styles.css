@@ -148,6 +148,11 @@ a {
   color: #92400e;
 }
 
+.badge-commenter {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
 .brand-mark {
   display: inline-flex;
   align-items: center;
