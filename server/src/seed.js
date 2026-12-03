@@ -40,7 +40,7 @@ async function seed() {
     const alice = usersByEmail.get('alice@ajaia.test');
     const bob = usersByEmail.get('bob@ajaia.test');
 
-    await Document.findOneAndUpdate(
+    const welcomeDoc = await Document.findOneAndUpdate(
       { owner: alice._id, title: WELCOME_TITLE },
       {
         $setOnInsert: {
@@ -48,10 +48,19 @@ async function seed() {
           content: WELCOME_CONTENT,
           owner: alice._id,
         },
-        $addToSet: { sharedWith: bob._id },
       },
       { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     );
+
+    const hasBob = (welcomeDoc.sharedWith || []).some(
+      (entry) => String(entry.user ?? entry) === String(bob._id)
+    );
+    if (!hasBob) {
+      await Document.updateOne(
+        { _id: welcomeDoc._id },
+        { $push: { sharedWith: { user: bob._id, role: 'editor' } } }
+      );
+    }
 
     console.log('Seed completed: 3 users and welcome document ready.');
   } catch (err) {

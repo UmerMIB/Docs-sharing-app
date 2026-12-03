@@ -143,6 +143,11 @@ a {
   color: #4338ca;
 }
 
+.badge-viewer {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
 .brand-mark {
   display: inline-flex;
   align-items: center;
@@ -447,8 +452,12 @@ a {
   background: transparent;
 }
 
-.doc-title-input:hover {
+.doc-title-input:hover:not([readonly]) {
   border-color: #d1d5db;
+}
+
+.doc-title-input[readonly] {
+  cursor: default;
 }
 
 .doc-title-input:focus {
@@ -712,9 +721,33 @@ a {
   font-family: inherit;
 }
 
-.share-form input:focus {
+.share-form input:focus,
+.share-role-select:focus {
   outline: 2px solid #bfdbfe;
   border-color: #1a73e8;
+}
+
+.share-role-select {
+  padding: 0.5rem 0.6rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1f2937;
+  font-size: 0.875rem;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.share-role-select-sm {
+  padding: 0.25rem 0.45rem;
+  font-size: 0.8rem;
+}
+
+.share-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
 }
 
 .share-section h3 {

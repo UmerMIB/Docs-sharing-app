@@ -2,7 +2,7 @@ import { Router } from 'express';
 import mongoose from 'mongoose';
 import multer from 'multer';
 import { z } from 'zod';
-import { Document, canAccess, isOwner } from '../models/Document.js';
+import { Document, canAccess, canEdit, getRole, isOwner } from '../models/Document.js';
 import { User } from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
 import { AppError } from '../middleware/error.js';
@@ -28,6 +28,7 @@ const updateDocSchema = z.object({
 
 const shareSchema = z.object({
   email: z.string().trim().email(),
+  role: z.enum(['editor', 'viewer']).default('editor'),
 });
 
 function serializeUser(user) {
@@ -38,14 +39,25 @@ function serializeUser(user) {
   };
 }
 
+function serializeCollaborator(entry) {
+  const user = entry.user ?? entry;
+  return {
+    ...serializeUser(user),
+    role: entry.role === 'viewer' ? 'viewer' : 'editor',
+  };
+}
+
 function serializeFullDoc(doc, userId) {
+  const role = getRole(doc, userId);
   return {
     id: String(doc._id),
     title: doc.title,
     content: doc.content,
     owner: serializeUser(doc.owner),
-    sharedWith: (doc.sharedWith || []).map(serializeUser),
-    isOwner: isOwner(doc, userId),
+    sharedWith: (doc.sharedWith || []).map(serializeCollaborator),
+    role,
+    isOwner: role === 'owner',
+    canEdit: role === 'owner' || role === 'editor',
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
   };
@@ -62,11 +74,12 @@ function serializeOwnedListItem(doc) {
   };
 }
 
-function serializeSharedListItem(doc) {
+function serializeSharedListItem(doc, userId) {
   return {
     id: String(doc._id),
     title: doc.title,
     owner: serializeUser(doc.owner),
+    role: getRole(doc, userId),
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
   };
@@ -91,14 +104,14 @@ async function loadOwnedDoc(docId, userId, action) {
 }
 
 function populateDoc(query) {
-  return query.populate('owner', 'name email').populate('sharedWith', 'name email').lean();
+  return query.populate('owner', 'name email').populate('sharedWith.user', 'name email').lean();
 }
 
 async function createAndSerializeDoc(fields, userId) {
   const doc = await Document.create({ ...fields, owner: userId });
   await doc.populate([
     { path: 'owner', select: 'name email' },
-    { path: 'sharedWith', select: 'name email' },
+    { path: 'sharedWith.user', select: 'name email' },
   ]);
   return serializeFullDoc(doc, userId);
 }
@@ -111,7 +124,7 @@ router.get('/', async (req, res) => {
       .sort({ updatedAt: -1 })
       .populate('owner', 'name email')
       .lean(),
-    Document.find({ sharedWith: userId })
+    Document.find({ 'sharedWith.user': userId })
       .select('-content')
       .sort({ updatedAt: -1 })
       .populate('owner', 'name email')
@@ -120,7 +133,7 @@ router.get('/', async (req, res) => {
 
   res.json({
     owned: owned.map(serializeOwnedListItem),
-    shared: shared.map(serializeSharedListItem),
+    shared: shared.map((doc) => serializeSharedListItem(doc, userId)),
   });
 });
 
@@ -162,6 +175,9 @@ router.patch('/:id', async (req, res) => {
   if (!existing || !canAccess(existing, req.user.id)) {
     throw new AppError(404, 'Document not found');
   }
+  if (!canEdit(existing, req.user.id)) {
+    throw new AppError(403, 'View-only access: cannot edit this document');
+  }
 
   const updates = {};
   if (title !== undefined) updates.title = title;
@@ -192,9 +208,9 @@ router.delete('/:id', async (req, res) => {
 
 router.post('/:id/share', async (req, res) => {
   assertValidId(req.params.id);
-  const { email } = shareSchema.parse(req.body ?? {});
+  const { email, role } = shareSchema.parse(req.body ?? {});
 
-  await loadOwnedDoc(req.params.id, req.user.id, 'share');
+  const existing = await loadOwnedDoc(req.params.id, req.user.id, 'share');
 
   const target = await User.findOne({ email: email.toLowerCase() }).select('_id').lean();
   if (!target) {
@@ -204,13 +220,23 @@ router.post('/:id/share', async (req, res) => {
     throw new AppError(400, 'Cannot share a document with yourself');
   }
 
-  const updated = await populateDoc(
-    Document.findByIdAndUpdate(
-      req.params.id,
-      { $addToSet: { sharedWith: target._id } },
-      { returnDocument: 'after' }
-    )
+  const alreadyShared = (existing.sharedWith || []).some(
+    (entry) => String(entry.user ?? entry) === String(target._id)
   );
+
+  const updateQuery = alreadyShared
+    ? Document.findOneAndUpdate(
+        { _id: req.params.id, 'sharedWith.user': target._id },
+        { $set: { 'sharedWith.$.role': role } },
+        { returnDocument: 'after', runValidators: true }
+      )
+    : Document.findByIdAndUpdate(
+        req.params.id,
+        { $push: { sharedWith: { user: target._id, role } } },
+        { returnDocument: 'after', runValidators: true }
+      );
+
+  const updated = await populateDoc(updateQuery);
   if (!updated) {
     throw new AppError(404, 'Document not found');
   }
@@ -227,7 +253,7 @@ router.delete('/:id/share/:userId', async (req, res) => {
   const updated = await populateDoc(
     Document.findByIdAndUpdate(
       req.params.id,
-      { $pull: { sharedWith: req.params.userId } },
+      { $pull: { sharedWith: { user: req.params.userId } } },
       { returnDocument: 'after' }
     )
   );

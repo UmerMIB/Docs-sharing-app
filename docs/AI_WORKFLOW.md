@@ -19,9 +19,10 @@
   - Used Mongoose 9 `{ returnDocument: 'after' }` instead of deprecated `{ new: true }`.
   - Used Tiptap 3 `useEditorState` for reactive toolbar buttons and `setContent(..., { emitUpdate: false })` on load instead of `shouldRerenderOnTransaction: true` (preventing spurious `PATCH` calls on mount).
   - Fixed `deriveTitle` in `importFile.js` to strip raw `path.extname` before lowercasing so uppercase extensions (`.MD`) are stripped properly, and updated `.txt` expectations for `sanitize-html` `<br />` normalization.
+  - **Rejected Markdown/Print stretch in favor of Role-Based Sharing (`viewer` / `editor`):** Critiqued the initial stretch recommendation (spotting an 800 ms debounce stale-export race, Tiptap `<li><p>` conversion pitfalls, and thin `window.print()` rubric value) and implemented full-stack `owner`/`editor`/`viewer` permissions instead.
 
 ## 4. How Correctness, UX Quality, and Reliability Were Verified
-- **Automated backend suite (`npm test`):** 5/5 Vitest + Supertest integration tests passing against `mongodb-memory-server` (unauthenticated 401, private doc 404 isolation, share/unshare + editor 403 on share/delete, `<script>` HTML sanitization, `.md`/`.txt` import + `.exe` 400 rejection).
+- **Automated backend suite (`npm test`):** 6/6 Vitest + Supertest integration tests passing against `mongodb-memory-server` (unauthenticated 401, private doc 404 isolation, share/unshare + editor 403 on share/delete, `<script>` HTML sanitization, `.md`/`.txt` import + `.exe` 400 rejection, and `viewer` vs `editor` role enforcement + live role upgrades/downgrades).
 - **Client production build (`npm run build`):** Vite 8 production bundle (`152 modules`) built cleanly with zero errors.
 - **Production-mode E2E verification:** Verified `seed.js` idempotency (2 runs → 3 users, 1 welcome doc), Express 5 serving `client/dist` + SPA fallback, real multipart uploads for `.md`, `.txt`, and a generated `.docx` archive, plus full Alice/Bob edit-and-share cycle.
 - **Sceptic audit:** Checked `git diff` / `git grep` for hardcoded secrets, `window.alert`/`confirm`, and file ownership boundaries before every wave commit.

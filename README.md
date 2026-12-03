@@ -11,7 +11,7 @@ A lightweight collaborative document editor built on the MERN stack (MongoDB, Ex
 - **Document Management:** Create, rename (autosaves on blur/Enter), edit, autosave (~800 ms debounce with `Saving… / Saved / Save failed (retry)` indicator), reopen, and delete (owner only with inline confirmation).
 - **Rich-Text Editor:** Tiptap 3 toolbar supporting **Bold**, *Italic*, <u>Underline</u>, Headings (`H1`, `H2`, `H3`), bullet lists, and numbered lists.
 - **File Import:** Upload `.txt`, `.md`, or `.docx` files (**max 2 MB**) to convert them on the server into new editable documents. Nothing is stored in object/file storage—only the sanitized HTML document is persisted in MongoDB.
-- **Sharing & Access Control:** Home page splits documents into **My documents** and **Shared with me**. Owners can share by email (granting edit access) and remove shared users. Unauthorized reads return `404` to avoid leaking document existence; non-owner edits to sharing or deletion return `403`.
+- **Sharing & Role-Based Access Control (Stretch Enhancement):** Home page splits documents into **My documents** and **Shared with me** (displaying `Can edit` or `View only` badges). Owners can share by email with either **`editor`** or **`viewer`** permissions, switch a collaborator's role live, or remove them. Viewers get a clean read-only editor (`Toolbar` hidden, title locked) and `403` on write attempts; unauthorized users get `404` so document IDs cannot be enumerated.
 
 ### Supported File Upload Types
 - `.txt` (plain text converted to paragraphs and line breaks)
@@ -22,7 +22,6 @@ A lightweight collaborative document editor built on the MERN stack (MongoDB, Ex
 ### Deliberate Scope Cuts
 - Real-time collaboration / WebSockets / presence cursors (concurrent edits are **last-write-wins**)
 - Comments, suggestion mode, and document version history
-- Roles beyond owner and editor (e.g., viewer-only)
 - User sign-up, password reset, binary file attachments, export, dark mode, and i18n
 
 ## Seeded Test Accounts

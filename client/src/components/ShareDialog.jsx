@@ -3,16 +3,16 @@ import { shareDoc, unshareDoc } from '../api.js';
 
 export default function ShareDialog({ doc, onUpdated, onClose }) {
   const [email, setEmail] = useState('');
+  const [role, setRole] = useState('editor');
   const [sharing, setSharing] = useState(false);
+  const [updatingId, setUpdatingId] = useState(null);
   const [removingId, setRemovingId] = useState(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
   useEffect(() => {
     function handleKeyDown(e) {
-      if (e.key === 'Escape') {
-        onClose();
-      }
+      if (e.key === 'Escape') onClose();
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -30,14 +30,31 @@ export default function ShareDialog({ doc, onUpdated, onClose }) {
     setSuccess('');
     setSharing(true);
     try {
-      const updated = await shareDoc(doc.id, trimmed);
+      const updated = await shareDoc(doc.id, trimmed, role);
       onUpdated(updated);
       setEmail('');
-      setSuccess(`Shared with ${trimmed}.`);
+      setSuccess(`Shared with ${trimmed} (${role === 'viewer' ? 'view only' : 'can edit'}).`);
     } catch (err) {
       setError(err.message || 'Failed to share document');
     } finally {
       setSharing(false);
+    }
+  }
+
+  async function handleRoleChange(user, nextRole) {
+    setError('');
+    setSuccess('');
+    setUpdatingId(user.id);
+    try {
+      const updated = await shareDoc(doc.id, user.email, nextRole);
+      onUpdated(updated);
+      setSuccess(
+        `Updated ${user.name || user.email} to ${nextRole === 'viewer' ? 'Viewer' : 'Editor'}.`
+      );
+    } catch (err) {
+      setError(err.message || 'Failed to update role');
+    } finally {
+      setUpdatingId(null);
     }
   }
 
@@ -108,19 +125,29 @@ export default function ShareDialog({ doc, onUpdated, onClose }) {
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="Colleague email (e.g. bob@ajaia.test)"
+            placeholder="Colleague email (e.g. carol@ajaia.test)"
             aria-label="Email address"
             autoFocus
             disabled={sharing}
             required
           />
+          <select
+            className="share-role-select"
+            value={role}
+            onChange={(e) => setRole(e.target.value)}
+            aria-label="Permission level"
+            disabled={sharing}
+          >
+            <option value="editor">Can edit</option>
+            <option value="viewer">Can view</option>
+          </select>
           <button type="submit" className="btn btn-primary" disabled={sharing}>
             {sharing ? 'Sharing…' : 'Share'}
           </button>
         </form>
 
         <div className="share-section">
-          <h3>People with edit access</h3>
+          <h3>People with access</h3>
           {sharedWith.length === 0 ? (
             <p className="share-empty">Not shared with anyone yet.</p>
           ) : (
@@ -131,14 +158,26 @@ export default function ShareDialog({ doc, onUpdated, onClose }) {
                     <span className="share-user-name">{user.name}</span>
                     <span className="share-user-email">{user.email}</span>
                   </div>
-                  <button
-                    type="button"
-                    className="btn btn-ghost-danger btn-sm"
-                    onClick={() => handleRemove(user)}
-                    disabled={removingId === user.id}
-                  >
-                    {removingId === user.id ? 'Removing…' : 'Remove'}
-                  </button>
+                  <div className="share-item-actions">
+                    <select
+                      className="share-role-select share-role-select-sm"
+                      value={user.role === 'viewer' ? 'viewer' : 'editor'}
+                      onChange={(e) => handleRoleChange(user, e.target.value)}
+                      aria-label={`Role for ${user.name || user.email}`}
+                      disabled={updatingId === user.id || removingId === user.id}
+                    >
+                      <option value="editor">Editor</option>
+                      <option value="viewer">Viewer</option>
+                    </select>
+                    <button
+                      type="button"
+                      className="btn btn-ghost-danger btn-sm"
+                      onClick={() => handleRemove(user)}
+                      disabled={removingId === user.id || updatingId === user.id}
+                    >
+                      {removingId === user.id ? 'Removing…' : 'Remove'}
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>

@@ -1,5 +1,22 @@
 import mongoose from 'mongoose';
 
+const shareEntrySchema = new mongoose.Schema(
+  {
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+    },
+    role: {
+      type: String,
+      enum: ['editor', 'viewer'],
+      default: 'editor',
+      required: true,
+    },
+  },
+  { _id: false }
+);
+
 const documentSchema = new mongoose.Schema(
   {
     title: {
@@ -20,13 +37,14 @@ const documentSchema = new mongoose.Schema(
       index: true,
     },
     sharedWith: {
-      type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+      type: [shareEntrySchema],
       default: [],
-      index: true,
     },
   },
   { timestamps: true }
 );
+
+documentSchema.index({ 'sharedWith.user': 1 });
 
 function toIdString(value) {
   if (!value) return '';
@@ -34,22 +52,29 @@ function toIdString(value) {
 }
 
 /**
- * Checks whether userId is the document owner (handles populated or raw ObjectIds).
+ * Resolves the user's effective role on a document: 'owner' | 'editor' | 'viewer' | null.
  */
-export function isOwner(doc, userId) {
-  if (!doc || !userId) return false;
-  return toIdString(doc.owner) === String(userId);
+export function getRole(doc, userId) {
+  if (!doc || !userId) return null;
+  const targetId = String(userId);
+  if (toIdString(doc.owner) === targetId) return 'owner';
+  if (!Array.isArray(doc.sharedWith)) return null;
+  const match = doc.sharedWith.find((entry) => toIdString(entry?.user ?? entry) === targetId);
+  if (!match) return null;
+  return match.role === 'viewer' ? 'viewer' : 'editor';
 }
 
-/**
- * Checks whether userId is the owner or listed in sharedWith.
- */
+export function isOwner(doc, userId) {
+  return getRole(doc, userId) === 'owner';
+}
+
 export function canAccess(doc, userId) {
-  if (!doc || !userId) return false;
-  if (isOwner(doc, userId)) return true;
-  if (!Array.isArray(doc.sharedWith)) return false;
-  const targetId = String(userId);
-  return doc.sharedWith.some((entry) => toIdString(entry) === targetId);
+  return getRole(doc, userId) !== null;
+}
+
+export function canEdit(doc, userId) {
+  const role = getRole(doc, userId);
+  return role === 'owner' || role === 'editor';
 }
 
 export const Document = mongoose.model('Document', documentSchema);

@@ -21,14 +21,14 @@
 - Cookie-authenticated login/logout/session persistence (`/api/auth/*`) with rate-limited login and bcrypt password hashing.
 - Document creation, listing (**My documents** vs **Shared with me**), renaming, rich-text editing (Tiptap 3: bold, italic, underline, H1–H3, bullet & numbered lists), debounced autosave with status + retry, and owner-only deletion.
 - Server-side file import for `.txt`, `.md`, and `.docx` (max 2 MB) converted into sanitized HTML documents.
-- Owner-controlled sharing by email (add/remove collaborators, `404` for unauthorized access, `403` for non-owner share/delete).
-- Automated integration test suite (`npm test`, 5/5 passing) and production single-service build (`npm run build`).
+- Owner-controlled **role-based sharing** by email (stretch enhancement): grant `editor` or `viewer` access, toggle collaborator roles live, or revoke access; viewers get a read-only editor UI and `403` on write attempts, unauthorized users get `404`, and non-owners get `403` on share/delete.
+- Automated integration test suite (`npm test`, 6/6 passing) and production single-service build (`npm run build`).
 
 ## What Is Intentionally Excluded (Scope Cuts)
 - Real-time collaboration / WebSockets / presence indicators (concurrent edits use last-write-wins).
-- Comments, suggestion mode, version history, viewer-only roles, export, binary file storage, and user sign-up.
+- Comments, suggestion mode, version history, export, binary file storage, and user sign-up.
 
 ## What I Would Build Next (With Another 2–4 Hours)
 1. Optimistic concurrency conflict detection (`updatedAt` precondition check on `PATCH /api/docs/:id`) so two simultaneous editors don't silently overwrite each other.
-2. Read-only `viewer` permission tier alongside `editor`.
-3. Export to Markdown / `.docx` and periodic document version snapshots.
+2. Periodic document version snapshots with one-click restore.
+3. Export to Markdown / `.docx`.

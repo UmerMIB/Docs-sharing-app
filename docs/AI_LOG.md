@@ -28,3 +28,8 @@ This log tracks AI usage per wave (what was generated, what was changed or rejec
 ## Wave 4 (D — Deployment Config & Documentation)
 - **Generated:** `render.yaml`, `README.md`, `docs/ARCHITECTURE.md`, `docs/AI_WORKFLOW.md`, and `SUBMISSION.md` with explicit placeholders for live Render URL, walkthrough video URL, and reviewer demo password.
 - **Verified:** Final `npm test`, `npm run build`, secret scan (`git grep`), and clean git commit history across all waves.
+
+## Stretch Wave (Role-Based Sharing: `owner` / `editor` / `viewer`)
+- **Critiqued & Changed Plan:** Rejected the initial Markdown/Print export option after identifying an 800 ms autosave race condition, Tiptap `<li><p>` conversion edge cases, and lower rubric depth; selected full-stack `viewer` vs `editor` permissions instead.
+- **Generated:** `{ user, role }` subdocument schema + `getRole`/`canEdit` helpers in `Document.js`, `403` viewer write-guard and role upsert in `documents.js`, role selector + live role switcher in `ShareDialog.jsx`, read-only Tiptap mode (`setEditable`, hidden `Toolbar`, `View only` badges) in `Editor.jsx` and `Home.jsx`, and test 6 in `documents.test.js`.
+- **Verified:** `npm test` (6/6 passing), `npm run build`, and full production-mode E2E check including `seed.js` idempotency and Carol viewer/editor role transitions.

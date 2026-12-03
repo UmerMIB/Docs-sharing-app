@@ -199,6 +199,9 @@ export default function Home() {
                   Owner: {doc.owner?.name || doc.owner?.email}
                   {doc.owner?.name && doc.owner?.email ? ` (${doc.owner.email})` : ''} · Updated{' '}
                   {formatDate(doc.updatedAt)}
+                  <span className={`badge ${doc.role === 'viewer' ? 'badge-viewer' : 'badge-shared'}`}>
+                    {doc.role === 'viewer' ? 'View only' : 'Can edit'}
+                  </span>
                 </>
               )}
             />

@@ -12,11 +12,11 @@ A lightweight Google-Docs-style editor. Three seeded users log in with email and
 2. Documents: create, list (owned and shared), open, rename, edit, autosave, delete (owner only).
 3. Rich text: bold, italic, underline, H1/H2/H3, bullet and numbered lists.
 4. Import: `.txt`, `.md` or `.docx` up to 2 MB becomes a new document (parsed on the server, nothing stored except the resulting HTML).
-5. Sharing: owner adds a user by email (edit access) or removes them.
+5. Sharing: owner adds a user by email with `editor` or `viewer` role, updates their role, or removes them.
 6. One meaningful automated test file, deployment, and docs.
 
 **Not building. Do not add these, even if they seem easy:**
-real-time collaboration or websockets, comments, version history, roles beyond owner/editor, sign-up or password reset, file attachments or storage, export, dark mode, i18n, a state-management library, a UI component library.
+real-time collaboration or websockets, comments, version history, sign-up or password reset, file attachments or storage, export, dark mode, i18n, a state-management library, a UI component library.
 Concurrent edits are **last-write-wins**. This is a documented tradeoff, not a bug.
 
 ## 3. Stack (pinned, do not upgrade or swap)
@@ -54,10 +54,10 @@ README.md  SUBMISSION.md  .env.example
 ```js
 User     { email: String unique lowercase, name: String, passwordHash: String }
 Document { title: String (1-200, default "Untitled document"), content: String (sanitized HTML, default ""),
-           owner: ObjectId<User> indexed, sharedWith: [ObjectId<User>] indexed, timestamps: true }
+           owner: ObjectId<User> indexed, sharedWith: [{ user: ObjectId<User>, role: 'editor' | 'viewer' }] indexed, timestamps: true }
 ```
-Access rule (in one helper, `canAccess(doc, userId)`): owner **or** in `sharedWith`. Only the owner may share, unshare or delete.
-Return **404 (not 403)** when a user can't access a document, so we don't reveal that it exists.
+Access rule (in `getRole` / `canAccess` / `canEdit`): owner or in `sharedWith` can read; only owner or `editor` can `PATCH`; only owner may share, change roles, unshare, or delete.
+Return **404 (not 403)** when a user can't access a document, so we don't reveal that it exists (`403` when a viewer tries to edit or a collaborator tries owner-only actions).
 
 ## 6. API contract (JSON, all under `/api`, cookie auth)
 | Method | Path | Body | Notes |
@@ -69,10 +69,10 @@ Return **404 (not 403)** when a user can't access a document, so we don't reveal
 | GET | /docs | | `{owned:[...], shared:[...]}`, list items without `content`, sorted by `updatedAt` desc, `owner` populated with name/email |
 | POST | /docs | `{title?}` | 201, owner = me |
 | POST | /docs/import | multipart `file` | `.txt/.md/.docx` only, ≤2 MB, 201 new doc |
-| GET | /docs/:id | | full doc + `isOwner` + populated `sharedWith` |
-| PATCH | /docs/:id | `{title?, content?}` | owner or editor, content sanitized |
+| GET | /docs/:id | | full doc + `role` + `isOwner` + `canEdit` + populated `sharedWith` (`{id,name,email,role}`) |
+| PATCH | /docs/:id | `{title?, content?}` | owner or editor (`403` for viewer), content sanitized |
 | DELETE | /docs/:id | | owner only, 204 |
-| POST | /docs/:id/share | `{email}` | owner only. 404 unknown email, 400 self-share, no duplicates (`$addToSet`) |
+| POST | /docs/:id/share | `{email, role?}` | owner only (`role`: `'editor'` default or `'viewer'`). Upserts role if already shared; 404 unknown email, 400 self-share |
 | DELETE | /docs/:id/share/:userId | | owner only |
 
 Error shape everywhere: `{ error: { message, details? } }`. Invalid ObjectId → 404. Zod failure → 400.

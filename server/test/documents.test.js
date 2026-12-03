@@ -10,8 +10,10 @@ import { User } from '../src/models/User.js';
 let mongoServer;
 let alice;
 let bob;
+let carol;
 let aliceAgent;
 let bobAgent;
+let carolAgent;
 
 beforeAll(async () => {
   mongoServer = await MongoMemoryServer.create();
@@ -30,9 +32,15 @@ beforeAll(async () => {
     name: 'Bob Patel',
     passwordHash,
   });
+  carol = await User.create({
+    email: 'carol@ajaia.test',
+    name: 'Carol Diaz',
+    passwordHash,
+  });
 
   aliceAgent = request.agent(app);
   bobAgent = request.agent(app);
+  carolAgent = request.agent(app);
 
   const aliceLogin = await aliceAgent
     .post('/api/auth/login')
@@ -43,6 +51,11 @@ beforeAll(async () => {
     .post('/api/auth/login')
     .send({ email: bob.email, password });
   expect(bobLogin.status).toBe(200);
+
+  const carolLogin = await carolAgent
+    .post('/api/auth/login')
+    .send({ email: carol.email, password });
+  expect(carolLogin.status).toBe(200);
 }, 60_000);
 
 afterAll(async () => {
@@ -174,5 +187,72 @@ describe('Documents API', () => {
       .attach('file', Buffer.from('MZ', 'utf8'), 'malware.exe');
     expect(exeRes.status).toBe(400);
     expect(exeRes.body.error?.message).toBeTruthy();
+  });
+
+  it('6. enforces viewer vs editor role-based sharing permissions', async () => {
+    const createRes = await aliceAgent
+      .post('/api/docs')
+      .send({ title: 'Role Spec' });
+    expect(createRes.status).toBe(201);
+    const docId = createRes.body.id;
+
+    const shareViewer = await aliceAgent
+      .post(`/api/docs/${docId}/share`)
+      .send({ email: carol.email, role: 'viewer' });
+    expect(shareViewer.status).toBe(200);
+    expect(shareViewer.body.sharedWith).toHaveLength(1);
+    expect(shareViewer.body.sharedWith[0]).toMatchObject({
+      email: carol.email,
+      role: 'viewer',
+    });
+
+    const carolGet = await carolAgent.get(`/api/docs/${docId}`);
+    expect(carolGet.status).toBe(200);
+    expect(carolGet.body.role).toBe('viewer');
+    expect(carolGet.body.canEdit).toBe(false);
+    expect(carolGet.body.isOwner).toBe(false);
+
+    const carolList = await carolAgent.get('/api/docs');
+    expect(carolList.status).toBe(200);
+    expect(carolList.body.shared).toHaveLength(1);
+    expect(carolList.body.shared[0].role).toBe('viewer');
+
+    const carolPatchBlocked = await carolAgent
+      .patch(`/api/docs/${docId}`)
+      .send({ content: '<p>Unauthorized viewer edit</p>' });
+    expect(carolPatchBlocked.status).toBe(403);
+
+    const carolShareBlocked = await carolAgent
+      .post(`/api/docs/${docId}/share`)
+      .send({ email: bob.email });
+    expect(carolShareBlocked.status).toBe(403);
+
+    const carolDeleteBlocked = await carolAgent.delete(`/api/docs/${docId}`);
+    expect(carolDeleteBlocked.status).toBe(403);
+
+    const upgradeEditor = await aliceAgent
+      .post(`/api/docs/${docId}/share`)
+      .send({ email: carol.email, role: 'editor' });
+    expect(upgradeEditor.status).toBe(200);
+    expect(upgradeEditor.body.sharedWith).toHaveLength(1);
+    expect(upgradeEditor.body.sharedWith[0].role).toBe('editor');
+
+    const carolPatchAllowed = await carolAgent
+      .patch(`/api/docs/${docId}`)
+      .send({ content: '<p>Editor edit succeeded</p>' });
+    expect(carolPatchAllowed.status).toBe(200);
+    expect(carolPatchAllowed.body.canEdit).toBe(true);
+    expect(carolPatchAllowed.body.content).toBe('<p>Editor edit succeeded</p>');
+
+    const downgradeViewer = await aliceAgent
+      .post(`/api/docs/${docId}/share`)
+      .send({ email: carol.email, role: 'viewer' });
+    expect(downgradeViewer.status).toBe(200);
+    expect(downgradeViewer.body.sharedWith[0].role).toBe('viewer');
+
+    const carolPatchAfterDowngrade = await carolAgent
+      .patch(`/api/docs/${docId}`)
+      .send({ content: '<p>Blocked again</p>' });
+    expect(carolPatchAfterDowngrade.status).toBe(403);
   });
 });

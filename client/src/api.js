@@ -96,10 +96,10 @@ export function importDoc(file) {
   });
 }
 
-export function shareDoc(id, email) {
+export function shareDoc(id, email, role = 'editor') {
   return request(`/docs/${id}/share`, {
     method: 'POST',
-    body: { email },
+    body: { email, role },
   });
 }
 

@@ -16,18 +16,23 @@ export default function Editor() {
   const [saveError, setSaveError] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
 
+  const canEdit = doc ? doc.canEdit !== false : false;
+
   const mountedRef = useRef(true);
   const docIdRef = useRef(id);
   const loadedRef = useRef(false);
+  const canEditRef = useRef(false);
   const syncedDocIdRef = useRef(null);
   const timerRef = useRef(null);
   const draftRef = useRef({ title: '', content: '' });
   const savedRef = useRef({ title: '', content: '' });
 
+  canEditRef.current = canEdit;
+
   async function performSave(targetId = docIdRef.current) {
     clearTimeout(timerRef.current);
     timerRef.current = null;
-    if (!loadedRef.current) return;
+    if (!loadedRef.current || !canEditRef.current) return;
 
     const nextTitle = draftRef.current.title.trim() || 'Untitled document';
     const nextContent = draftRef.current.content;
@@ -51,6 +56,7 @@ export default function Editor() {
   }
 
   function scheduleSave() {
+    if (!canEditRef.current) return;
     clearTimeout(timerRef.current);
     const targetId = docIdRef.current;
     timerRef.current = setTimeout(() => performSave(targetId), 800);
@@ -60,7 +66,7 @@ export default function Editor() {
     extensions: [StarterKit.configure({ heading: { levels: [1, 2, 3] } })],
     content: '',
     onUpdate: ({ editor: ed }) => {
-      if (!loadedRef.current) return;
+      if (!loadedRef.current || !canEditRef.current) return;
       draftRef.current.content = ed.getHTML();
       scheduleSave();
     },
@@ -111,9 +117,15 @@ export default function Editor() {
   }, [id]);
 
   useEffect(() => {
+    if (!editor) return;
+    editor.setEditable(canEdit);
+  }, [editor, canEdit]);
+
+  useEffect(() => {
     if (!editor || !doc || syncedDocIdRef.current === doc.id) return;
     syncedDocIdRef.current = doc.id;
     loadedRef.current = false;
+    editor.setEditable(doc.canEdit !== false);
     editor.commands.setContent(doc.content || '', { emitUpdate: false });
     const html = editor.getHTML();
     draftRef.current.content = html;
@@ -122,6 +134,7 @@ export default function Editor() {
   }, [editor, doc]);
 
   function handleTitleChange(e) {
+    if (!canEdit) return;
     const val = e.target.value;
     setTitle(val);
     draftRef.current.title = val;
@@ -129,6 +142,7 @@ export default function Editor() {
   }
 
   function handleTitleBlur() {
+    if (!canEdit) return;
     const normalized = draftRef.current.title.trim() || 'Untitled document';
     if (normalized !== draftRef.current.title) {
       setTitle(normalized);
@@ -165,6 +179,9 @@ export default function Editor() {
     );
   }
 
+  const badgeClass = doc.isOwner ? 'badge-owner' : canEdit ? 'badge-shared' : 'badge-viewer';
+  const badgeLabel = doc.isOwner ? 'Owner' : canEdit ? 'Editor' : 'View only';
+
   return (
     <div className="editor-shell">
       <header className="editor-header">
@@ -174,27 +191,30 @@ export default function Editor() {
             type="text"
             className="doc-title-input"
             value={title}
+            readOnly={!canEdit}
             onChange={handleTitleChange}
             onBlur={handleTitleBlur}
-            onKeyDown={handleTitleKeyDown}
+            onKeyDown={canEdit ? handleTitleKeyDown : undefined}
             maxLength={200}
             aria-label="Document title"
           />
-          <span className={`badge ${doc.isOwner ? 'badge-owner' : 'badge-shared'}`}>
-            {doc.isOwner ? 'Owner' : 'Shared'}
-          </span>
-          <span className={`save-status save-status-${saveStatus}`} role="status">
-            {saveStatus === 'saving' && 'Saving…'}
-            {saveStatus === 'saved' && 'Saved'}
-            {saveStatus === 'error' && (
-              <>
-                <span title={saveError}>Save failed</span>
-                <button type="button" className="retry-btn" onClick={() => performSave()}>
-                  Retry
-                </button>
-              </>
-            )}
-          </span>
+          <span className={`badge ${badgeClass}`}>{badgeLabel}</span>
+          {canEdit ? (
+            <span className={`save-status save-status-${saveStatus}`} role="status">
+              {saveStatus === 'saving' && 'Saving…'}
+              {saveStatus === 'saved' && 'Saved'}
+              {saveStatus === 'error' && (
+                <>
+                  <span title={saveError}>Save failed</span>
+                  <button type="button" className="retry-btn" onClick={() => performSave()}>
+                    Retry
+                  </button>
+                </>
+              )}
+            </span>
+          ) : (
+            <span className="save-status">Read-only</span>
+          )}
         </div>
         <div className="editor-header-right">
           {doc.isOwner && (
@@ -205,7 +225,7 @@ export default function Editor() {
         </div>
       </header>
 
-      <Toolbar editor={editor} />
+      {canEdit && <Toolbar editor={editor} />}
 
       <main className="editor-canvas">
         <div className="editor-page">
