@@ -24,3 +24,7 @@ This log tracks AI usage per wave (what was generated, what was changed or rejec
 - **Verified:** Ran full production-mode (`NODE_ENV=production`) E2E verification against `client/dist`, `server/src/index.js`, `server/src/seed.js`, and `mongodb-memory-server`.
 - **Checks passed:** Double-run `seed.js` idempotency (3 users, 1 welcome doc); `/` and `/docs/:id` SPA fallback; `/api/health`; Alice login, create, format + `<script>` sanitization; `.md`, `.txt`, and `.docx` imports + `.exe` 400 rejection; Alice shares with Bob; Bob sees under `shared`, edits, receives 403 on delete; Alice sees Bob's edit, unshares (Bob gets 404), and deletes doc (204).
 - **Adjustments:** None required in `server/**` or `client/**` (zero contract mismatches found).
+
+## Wave 4 (D — Deployment Config & Documentation)
+- **Generated:** `render.yaml`, `README.md`, `docs/ARCHITECTURE.md`, `docs/AI_WORKFLOW.md`, and `SUBMISSION.md` with explicit placeholders for live Render URL, walkthrough video URL, and reviewer demo password.
+- **Verified:** Final `npm test`, `npm run build`, secret scan (`git grep`), and clean git commit history across all waves.
