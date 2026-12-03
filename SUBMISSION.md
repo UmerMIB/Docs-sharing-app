@@ -6,7 +6,7 @@
 - **README with local setup & run instructions:** [`README.md`](./README.md)
 - **Architecture note:** [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)
 - **AI workflow note:** [`docs/AI_WORKFLOW.md`](./docs/AI_WORKFLOW.md) (detailed per-wave log in [`docs/AI_LOG.md`](./docs/AI_LOG.md))
-- **Live product URL:** `[TODO: INSERT RAILWAY LIVE URL]`
+- **Live product URL:** `https://ajaia-docs-production-d85b6f79.up.railway.app`
 - **Walkthrough video URL:** `https://ajaia-docs-production-d85b6f79.up.railway.app`
 - **Screenshots / Demo GIF:** `[TODO: ADD IF NEEDED OR NOTE SINGLE-COMMAND SETUP]`
 
