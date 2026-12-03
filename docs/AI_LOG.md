@@ -19,3 +19,8 @@ This log tracks AI usage per wave (what was generated, what was changed or rejec
 - **A2 (Server Import & Share):** Added `importFile.js` (`.txt`, `.md`, `.docx` parsing + sanitization), Multer 2 MB memory upload, `POST /api/docs/import`, `POST /api/docs/:id/share`, `DELETE /api/docs/:id/share/:userId`, and upgraded `server/test/documents.test.js` to all 5 required tests. Fixed uppercase extension stripping in `deriveTitle` and `<br />` normalization expectations.
 - **B2 (Client Import & Share):** Added `ImportButton.jsx` (with `"Supported: .txt, .md, .docx, max 2 MB"` helper text and client-side pre-checks), `ShareDialog.jsx` (add/list/remove shared users, Escape/backdrop close), and wired both into `Home.jsx` and `Editor.jsx`.
 - **Verified:** `npm test` (5/5 passing) and `npm run build` (152 modules built in 172 ms).
+
+## Wave 3 (I — End-to-End Integration Check)
+- **Verified:** Ran full production-mode (`NODE_ENV=production`) E2E verification against `client/dist`, `server/src/index.js`, `server/src/seed.js`, and `mongodb-memory-server`.
+- **Checks passed:** Double-run `seed.js` idempotency (3 users, 1 welcome doc); `/` and `/docs/:id` SPA fallback; `/api/health`; Alice login, create, format + `<script>` sanitization; `.md`, `.txt`, and `.docx` imports + `.exe` 400 rejection; Alice shares with Bob; Bob sees under `shared`, edits, receives 403 on delete; Alice sees Bob's edit, unshares (Bob gets 404), and deletes doc (204).
+- **Adjustments:** None required in `server/**` or `client/**` (zero contract mismatches found).
