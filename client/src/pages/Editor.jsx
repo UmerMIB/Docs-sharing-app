@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import { getDoc, updateDoc } from '../api.js';
+import { exportDocMarkdown, getDoc, listComments, updateDoc } from '../api.js';
+import CommentsSidebar from '../components/CommentsSidebar.jsx';
+import HistoryDialog from '../components/HistoryDialog.jsx';
 import ShareDialog from '../components/ShareDialog.jsx';
 import Toolbar from '../components/Toolbar.jsx';
 
@@ -16,7 +18,11 @@ export default function Editor() {
   const [saveError, setSaveError] = useState('');
   const [hasConflict, setHasConflict] = useState(false);
   const [reloading, setReloading] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [openCommentsCount, setOpenCommentsCount] = useState(0);
 
   const canEdit = doc ? doc.canEdit !== false : false;
 
@@ -135,11 +141,14 @@ export default function Editor() {
     setDoc(null);
     setHasConflict(false);
     setShareOpen(false);
+    setHistoryOpen(false);
+    setCommentsOpen(false);
+    setOpenCommentsCount(0);
     setSaveStatus('idle');
     setSaveError('');
 
-    getDoc(id)
-      .then((data) => {
+    Promise.all([getDoc(id), listComments(id).catch(() => ({ comments: [] }))])
+      .then(([data, commentsData]) => {
         if (!active) return;
         const initialTitle = data.title || 'Untitled document';
         updatedAtRef.current = data.updatedAt;
@@ -147,6 +156,7 @@ export default function Editor() {
         savedRef.current = { title: initialTitle, content: data.content || '' };
         setTitle(initialTitle);
         setDoc(data);
+        setOpenCommentsCount((commentsData.comments || []).filter((c) => c.status === 'open').length);
         setSaveStatus('saved');
       })
       .catch((err) => {
@@ -179,32 +189,57 @@ export default function Editor() {
     loadedRef.current = true;
   }, [editor, doc]);
 
+  function applyExternalDoc(fresh) {
+    const nextTitle = fresh.title || 'Untitled document';
+    updatedAtRef.current = fresh.updatedAt;
+    conflictRef.current = false;
+    setHasConflict(false);
+    setTitle(nextTitle);
+    setDoc(fresh);
+    if (editor) {
+      loadedRef.current = false;
+      editor.commands.setContent(fresh.content || '', { emitUpdate: false });
+      const html = editor.getHTML();
+      draftRef.current = { title: nextTitle, content: html };
+      savedRef.current = { title: nextTitle, content: html };
+      loadedRef.current = true;
+    }
+    setSaveStatus('saved');
+  }
+
   async function handleReloadLatest() {
     setReloading(true);
     setSaveError('');
     try {
       const fresh = await getDoc(id);
-      if (!mountedRef.current) return;
-      const nextTitle = fresh.title || 'Untitled document';
-      updatedAtRef.current = fresh.updatedAt;
-      conflictRef.current = false;
-      setHasConflict(false);
-      setTitle(nextTitle);
-      setDoc(fresh);
-      if (editor) {
-        loadedRef.current = false;
-        editor.commands.setContent(fresh.content || '', { emitUpdate: false });
-        const html = editor.getHTML();
-        draftRef.current = { title: nextTitle, content: html };
-        savedRef.current = { title: nextTitle, content: html };
-        loadedRef.current = true;
-      }
-      setSaveStatus('saved');
+      if (mountedRef.current) applyExternalDoc(fresh);
     } catch (err) {
       if (mountedRef.current) setSaveError(err.message || 'Failed to reload');
     } finally {
       if (mountedRef.current) setReloading(false);
     }
+  }
+
+  async function handleExportMarkdown() {
+    setExporting(true);
+    setSaveError('');
+    try {
+      if (canEdit) await performSave();
+      await exportDocMarkdown(id, title);
+    } catch (err) {
+      if (mountedRef.current) {
+        setSaveStatus('error');
+        setSaveError(err.message || 'Export failed');
+      }
+    } finally {
+      if (mountedRef.current) setExporting(false);
+    }
+  }
+
+  function getSelectionText() {
+    if (!editor) return '';
+    const { from, to } = editor.state.selection;
+    return from === to ? '' : editor.state.doc.textBetween(from, to, ' ').trim();
   }
 
   function handleDocUpdated(updated) {
@@ -297,6 +332,27 @@ export default function Editor() {
           )}
         </div>
         <div className="editor-header-right">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={handleExportMarkdown}
+            disabled={exporting}
+          >
+            {exporting ? 'Exporting…' : 'Export .md'}
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.print()}>
+            Print / PDF
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setHistoryOpen(true)}>
+            History
+          </button>
+          <button
+            type="button"
+            className={`btn btn-sm ${commentsOpen ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => setCommentsOpen((v) => !v)}
+          >
+            Comments{openCommentsCount > 0 ? ` (${openCommentsCount})` : ''}
+          </button>
           {doc.isOwner && (
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShareOpen(true)}>
               Share
@@ -332,14 +388,39 @@ export default function Editor() {
 
       {canEdit && <Toolbar editor={editor} />}
 
-      <main className="editor-canvas">
-        <div className="editor-page">
-          <EditorContent editor={editor} />
-        </div>
-      </main>
+      <div className="editor-workspace">
+        <main className="editor-canvas">
+          <div className="editor-page">
+            <h1 className="print-doc-title">{title}</h1>
+            <EditorContent editor={editor} />
+          </div>
+        </main>
+
+        {commentsOpen && (
+          <CommentsSidebar
+            docId={doc.id}
+            isOwner={doc.isOwner}
+            canEdit={canEdit}
+            getSelectionText={getSelectionText}
+            onDocApplied={applyExternalDoc}
+            onCountChange={setOpenCommentsCount}
+            onClose={() => setCommentsOpen(false)}
+          />
+        )}
+      </div>
 
       {shareOpen && doc.isOwner && (
         <ShareDialog doc={doc} onUpdated={handleDocUpdated} onClose={() => setShareOpen(false)} />
+      )}
+
+      {historyOpen && (
+        <HistoryDialog
+          docId={doc.id}
+          canEdit={canEdit}
+          onBeforeAction={performSave}
+          onRestored={applyExternalDoc}
+          onClose={() => setHistoryOpen(false)}
+        />
       )}
     </div>
   );

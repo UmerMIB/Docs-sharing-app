@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import multer from 'multer';
 import { z } from 'zod';
 import { Document, canAccess, canEdit, getRole, isOwner } from '../models/Document.js';
+import { Comment } from '../models/Comment.js';
 import { User } from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
 import { AppError } from '../middleware/error.js';
@@ -32,7 +33,7 @@ const shareSchema = z.object({
   role: z.enum(['editor', 'viewer']).default('editor'),
 });
 
-function serializeUser(user) {
+export function serializeUser(user) {
   return {
     id: String(user._id),
     name: user.name,
@@ -48,7 +49,7 @@ function serializeCollaborator(entry) {
   };
 }
 
-function serializeFullDoc(doc, userId) {
+export function serializeFullDoc(doc, userId) {
   const role = getRole(doc, userId);
   return {
     id: String(doc._id),
@@ -86,7 +87,7 @@ function serializeSharedListItem(doc, userId) {
   };
 }
 
-function assertValidId(id, message = 'Document not found') {
+export function assertValidId(id, message = 'Document not found') {
   if (!mongoose.isValidObjectId(id)) {
     throw new AppError(404, message);
   }
@@ -104,8 +105,12 @@ async function loadOwnedDoc(docId, userId, action) {
   return doc;
 }
 
-function populateDoc(query) {
-  return query.populate('owner', 'name email').populate('sharedWith.user', 'name email').lean();
+export function populateDoc(query) {
+  return query
+    .select('-versions')
+    .populate('owner', 'name email')
+    .populate('sharedWith.user', 'name email')
+    .lean();
 }
 
 async function createAndSerializeDoc(fields, userId) {
@@ -121,12 +126,12 @@ router.get('/', async (req, res) => {
   const userId = req.user.id;
   const [owned, shared] = await Promise.all([
     Document.find({ owner: userId })
-      .select('-content')
+      .select('-content -versions')
       .sort({ updatedAt: -1 })
       .populate('owner', 'name email')
       .lean(),
     Document.find({ 'sharedWith.user': userId })
-      .select('-content')
+      .select('-content -versions')
       .sort({ updatedAt: -1 })
       .populate('owner', 'name email')
       .lean(),
@@ -182,7 +187,7 @@ router.patch('/:id', async (req, res) => {
   }
 
   const existing = await Document.findById(req.params.id)
-    .select('owner sharedWith updatedAt')
+    .select('owner sharedWith updatedAt title content versions')
     .lean();
   if (!existing || !canAccess(existing, req.user.id)) {
     throw new AppError(404, 'Document not found');
@@ -209,17 +214,45 @@ router.patch('/:id', async (req, res) => {
     });
   }
 
+  const changed =
+    (updates.title !== undefined && updates.title !== existing.title) ||
+    (updates.content !== undefined && updates.content !== (existing.content || ''));
+
+  const lastVersionAt = existing.versions?.length
+    ? new Date(existing.versions.at(-1).createdAt).getTime()
+    : 0;
+  const shouldSnapshot =
+    changed && (existing.content || existing.versions?.length === 0) && Date.now() - lastVersionAt >= 30_000;
+
   updates.updatedAt = new Date(Math.max(Date.now(), existing.updatedAt.getTime() + 1));
   const filter = expectedDate
     ? { _id: req.params.id, updatedAt: expectedDate }
     : { _id: req.params.id };
 
+  const updateOps = { $set: updates };
+  if (shouldSnapshot) {
+    updateOps.$push = {
+      versions: {
+        $each: [
+          {
+            title: existing.title,
+            content: existing.content || '',
+            savedBy: req.user.id,
+            label: 'Auto-saved snapshot',
+            createdAt: existing.updatedAt,
+          },
+        ],
+        $slice: -15,
+      },
+    };
+  }
+
   const updated = await populateDoc(
-    Document.findOneAndUpdate(
-      filter,
-      { $set: updates },
-      { returnDocument: 'after', runValidators: true, timestamps: false }
-    )
+    Document.findOneAndUpdate(filter, updateOps, {
+      returnDocument: 'after',
+      runValidators: true,
+      timestamps: false,
+    })
   );
 
   if (!updated) {
@@ -237,7 +270,10 @@ router.patch('/:id', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
   const doc = await loadOwnedDoc(req.params.id, req.user.id, 'delete');
-  await Document.deleteOne({ _id: doc._id });
+  await Promise.all([
+    Document.deleteOne({ _id: doc._id }),
+    Comment.deleteMany({ document: doc._id }),
+  ]);
   res.status(204).end();
 });
 
@@ -255,23 +291,24 @@ router.post('/:id/share', async (req, res) => {
     throw new AppError(400, 'Cannot share a document with yourself');
   }
 
-  const alreadyShared = (existing.sharedWith || []).some(
-    (entry) => String(entry.user ?? entry) === String(target._id)
+  const normalized = (existing.sharedWith || []).map((entry) => ({
+    user: entry.user ?? entry,
+    role: entry.role === 'viewer' ? 'viewer' : 'editor',
+  }));
+  const idx = normalized.findIndex((entry) => String(entry.user) === String(target._id));
+  if (idx >= 0) {
+    normalized[idx].role = role;
+  } else {
+    normalized.push({ user: target._id, role });
+  }
+
+  const updated = await populateDoc(
+    Document.findByIdAndUpdate(
+      req.params.id,
+      { $set: { sharedWith: normalized } },
+      { returnDocument: 'after', runValidators: true }
+    )
   );
-
-  const updateQuery = alreadyShared
-    ? Document.findOneAndUpdate(
-        { _id: req.params.id, 'sharedWith.user': target._id },
-        { $set: { 'sharedWith.$.role': role } },
-        { returnDocument: 'after', runValidators: true }
-      )
-    : Document.findByIdAndUpdate(
-        req.params.id,
-        { $push: { sharedWith: { user: target._id, role } } },
-        { returnDocument: 'after', runValidators: true }
-      );
-
-  const updated = await populateDoc(updateQuery);
   if (!updated) {
     throw new AppError(404, 'Document not found');
   }
@@ -283,13 +320,19 @@ router.delete('/:id/share/:userId', async (req, res) => {
   assertValidId(req.params.id);
   assertValidId(req.params.userId, 'User not found');
 
-  await loadOwnedDoc(req.params.id, req.user.id, 'unshare');
+  const existing = await loadOwnedDoc(req.params.id, req.user.id, 'unshare');
+  const filtered = (existing.sharedWith || [])
+    .map((entry) => ({
+      user: entry.user ?? entry,
+      role: entry.role === 'viewer' ? 'viewer' : 'editor',
+    }))
+    .filter((entry) => String(entry.user) !== String(req.params.userId));
 
   const updated = await populateDoc(
     Document.findByIdAndUpdate(
       req.params.id,
-      { $pull: { sharedWith: { user: req.params.userId } } },
-      { returnDocument: 'after' }
+      { $set: { sharedWith: filtered } },
+      { returnDocument: 'after', runValidators: true }
     )
   );
   if (!updated) {

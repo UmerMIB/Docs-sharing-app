@@ -43,3 +43,8 @@ This log tracks AI usage per wave (what was generated, what was changed or rejec
 - **Generated:** Optional `expectedUpdatedAt` precondition on `PATCH /api/docs/:id` returning `409 Conflict`, serialized in-flight save queue + `ShareDialog` timestamp sync + inline **Reload latest / Overwrite with mine** banner in `Editor.jsx`, and test 7 in `documents.test.js`.
 - **Adjustments:** Enforced strictly monotonic `updatedAt` (`Math.max(Date.now(), existing.updatedAt + 1)` with `timestamps: false`) so back-to-back saves within the same millisecond still advance `updatedAt`, and serialized concurrent `performSave` calls via `savingRef`/`queuedSaveRef` to prevent self-conflicts during rapid typing.
 - **Verified:** `npm test` (7/7 passing), `npm run build`, and full production-mode E2E check.
+
+## Stretch Wave 2 (Export `.md` + Print/PDF, Version History, Comments & Suggestions)
+- **Generated:** `Comment.js` model, `versions` snapshots on `Document.js`, `exportMarkdown.js` (handling Tiptap `<li><p>` lists and preserving `<u>`), `docExtras.js` routes (`/export`, `/versions`, `/comments`), `HistoryDialog.jsx`, `CommentsSidebar.jsx`, `@media print` CSS, and integration tests 8–10.
+- **Adjusted/Fixed:** Fixed regex ordering in `exportMarkdown.js` so `<u>` tags and inline `<code>` spans aren't stripped by tag-cleanup pass; prevented duplicate `.comment-suggestion` CSS class collision on card vs replacement text; flushed debounced autosave before Markdown export/checkpoint creation.
+- **Verified:** `npm test` (10/10 passing), `npm run build` (clean Vite build), and production-mode server verification.

@@ -20,15 +20,17 @@
 ## What Is Working
 - Cookie-authenticated login/logout/session persistence (`/api/auth/*`) with rate-limited login and bcrypt password hashing.
 - Document creation, listing (**My documents** vs **Shared with me**), renaming, rich-text editing (Tiptap 3: bold, italic, underline, H1–H3, bullet & numbered lists), debounced autosave with status + retry, **optimistic concurrency protection** (`expectedUpdatedAt` -> `409` with inline **Reload latest / Overwrite** resolution), and owner-only deletion.
-- Server-side file import for `.txt`, `.md`, and `.docx` (max 2 MB) converted into sanitized HTML documents.
-- Owner-controlled **role-based sharing** by email (stretch enhancement): grant `editor` or `viewer` access, toggle collaborator roles live, or revoke access; viewers get a read-only editor UI and `403` on write attempts, unauthorized users get `404`, and non-owners get `403` on share/delete.
-- Automated integration test suite (`npm test`, 7/7 passing) and production single-service build (`npm run build`).
+- Server-side file import for `.txt`, `.md`, and `.docx` (max 2 MB) converted into sanitized HTML documents, plus **Export to Markdown (`.md`)** and print-formatted **Print / PDF**.
+- Owner-controlled **role-based sharing** by email (`editor` or `viewer`), live role updates, and revocation (`404` for unauthorized access, `403` for viewer edits or non-owner share/delete).
+- **Document version history** (throttled automatic snapshots + manual checkpoints + one-click restore with `Before restore` backup).
+- **Comments & suggestion mode** sidebar (comment threads, text-selection quotes, suggested replacements with one-click **Accept** for editors/owners, resolve/reopen, and delete).
+- Automated integration test suite (`npm test`, 10/10 passing) and production single-service build (`npm run build`).
 
 ## What Is Intentionally Excluded (Scope Cuts)
-- Real-time CRDT character streaming / WebSockets / live presence cursors (concurrent saves are protected via stateless HTTP optimistic concurrency instead).
-- Comments, suggestion mode, version history, export, binary file storage, and user sign-up.
+- Real-time CRDT character streaming / WebSockets / live presence cursors (intentionally deprioritized to avoid stateful socket complexity on single-instance free hosting; replaced with stateless HTTP `409` conflict detection).
+- User sign-up, password reset, binary file attachments, dark mode, and i18n.
 
 ## What I Would Build Next (With Another 2–4 Hours)
 1. Real-time multi-cursor editing and presence indicators using Yjs CRDTs over WebSockets.
-2. Periodic document version snapshots with diff preview and one-click restore.
-3. Export to Markdown / `.docx`.
+2. Inline ProseMirror decorations highlighting active comments/suggestions directly inside the editor text.
+3. Server-side `.docx` export alongside Markdown and print PDF.

@@ -294,4 +294,121 @@ describe('Documents API', () => {
     expect(aliceForceSave.status).toBe(200);
     expect(aliceForceSave.body.content).toBe('<p>Alice intentional overwrite</p>');
   });
+
+  it('8. exports document to clean Markdown and blocks unauthorized access', async () => {
+    const createRes = await aliceAgent
+      .post('/api/docs')
+      .send({ title: 'Release Notes' });
+    const docId = createRes.body.id;
+
+    await aliceAgent.patch(`/api/docs/${docId}`).send({
+      content:
+        '<h2>Highlights</h2><p><strong>Fast</strong>, <em>clean</em>, <u>clear</u>.</p><ul><li><p>Item one</p></li><li><p>Item two</p></li></ul>',
+    });
+
+    const exportRes = await aliceAgent.get(`/api/docs/${docId}/export?format=md`);
+    expect(exportRes.status).toBe(200);
+    expect(exportRes.headers['content-type']).toContain('text/markdown');
+    expect(exportRes.headers['content-disposition']).toContain('release-notes.md');
+    expect(exportRes.text).toContain('# Release Notes');
+    expect(exportRes.text).toContain('## Highlights');
+    expect(exportRes.text).toContain('**Fast**, *clean*, <u>clear</u>.');
+    expect(exportRes.text).toContain('- Item one\n- Item two');
+
+    const bobDenied = await bobAgent.get(`/api/docs/${docId}/export?format=md`);
+    expect(bobDenied.status).toBe(404);
+
+    const badFormat = await aliceAgent.get(`/api/docs/${docId}/export?format=txt`);
+    expect(badFormat.status).toBe(400);
+  });
+
+  it('9. saves and restores document version snapshots and blocks viewer restore', async () => {
+    const createRes = await aliceAgent
+      .post('/api/docs')
+      .send({ title: 'Versioned Spec' });
+    const docId = createRes.body.id;
+
+    await aliceAgent.patch(`/api/docs/${docId}`).send({
+      content: '<p>Version One Content</p>',
+    });
+    const snapRes = await aliceAgent
+      .post(`/api/docs/${docId}/versions`)
+      .send({ label: 'Milestone v1' });
+    expect(snapRes.status).toBe(201);
+    const v1Id = snapRes.body.versions[0].id;
+    expect(snapRes.body.versions[0].label).toBe('Milestone v1');
+
+    await aliceAgent.patch(`/api/docs/${docId}`).send({
+      title: 'Versioned Spec v2',
+      content: '<p>Version Two Content</p>',
+    });
+
+    await aliceAgent
+      .post(`/api/docs/${docId}/share`)
+      .send({ email: carol.email, role: 'viewer' });
+    const viewerRestore = await carolAgent.post(`/api/docs/${docId}/versions/${v1Id}/restore`);
+    expect(viewerRestore.status).toBe(403);
+
+    const restored = await aliceAgent.post(`/api/docs/${docId}/versions/${v1Id}/restore`);
+    expect(restored.status).toBe(200);
+    expect(restored.body.title).toBe('Versioned Spec');
+    expect(restored.body.content).toBe('<p>Version One Content</p>');
+
+    const listVersions = await aliceAgent.get(`/api/docs/${docId}/versions`);
+    expect(listVersions.status).toBe(200);
+    expect(listVersions.body.versions.some((v) => v.label === 'Before restore')).toBe(true);
+  });
+
+  it('10. supports comments and suggestion mode with accept/resolve/delete rules', async () => {
+    const createRes = await aliceAgent
+      .post('/api/docs')
+      .send({ title: 'Review Draft' });
+    const docId = createRes.body.id;
+    await aliceAgent.patch(`/api/docs/${docId}`).send({
+      content: '<p>Ship on Friday morning.</p>',
+    });
+
+    await aliceAgent
+      .post(`/api/docs/${docId}/share`)
+      .send({ email: carol.email, role: 'viewer' });
+    await aliceAgent
+      .post(`/api/docs/${docId}/share`)
+      .send({ email: bob.email, role: 'editor' });
+
+    const carolSuggestion = await carolAgent.post(`/api/docs/${docId}/comments`).send({
+      type: 'suggestion',
+      quotedText: 'Friday morning',
+      suggestedText: 'Thursday afternoon',
+      body: 'Gives QA buffer',
+    });
+    expect(carolSuggestion.status).toBe(201);
+    const suggestionId = carolSuggestion.body.id;
+
+    // Viewer cannot accept their own suggestion
+    const viewerAccept = await carolAgent
+      .patch(`/api/docs/${docId}/comments/${suggestionId}`)
+      .send({ status: 'accepted' });
+    expect(viewerAccept.status).toBe(403);
+
+    // Editor cannot delete another user's comment
+    const bobDeleteCarol = await bobAgent.delete(`/api/docs/${docId}/comments/${suggestionId}`);
+    expect(bobDeleteCarol.status).toBe(403);
+
+    // Editor accepts suggestion -> updates document content cleanly
+    const accepted = await bobAgent
+      .patch(`/api/docs/${docId}/comments/${suggestionId}`)
+      .send({ status: 'accepted' });
+    expect(accepted.status).toBe(200);
+    expect(accepted.body.comment.status).toBe('accepted');
+    expect(accepted.body.doc.content).toBe('<p>Ship on Thursday afternoon.</p>');
+
+    // Viewer can add and delete their own general comment
+    const noteRes = await carolAgent.post(`/api/docs/${docId}/comments`).send({
+      type: 'comment',
+      body: 'Looks great now!',
+    });
+    expect(noteRes.status).toBe(201);
+    const delOwn = await carolAgent.delete(`/api/docs/${docId}/comments/${noteRes.body.id}`);
+    expect(delOwn.status).toBe(204);
+  });
 });

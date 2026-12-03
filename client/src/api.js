@@ -108,3 +108,70 @@ export function unshareDoc(id, userId) {
     method: 'DELETE',
   });
 }
+
+export async function exportDocMarkdown(id, fallbackTitle = 'document') {
+  const res = await fetch(`${API_BASE}/docs/${id}/export?format=md`, {
+    credentials: 'same-origin',
+  });
+  if (!res.ok) {
+    let message = `Export failed (${res.status})`;
+    try {
+      const data = await res.json();
+      if (data?.error?.message) message = data.error.message;
+    } catch {}
+    throw new Error(message);
+  }
+  const disposition = res.headers.get('Content-Disposition') || '';
+  const match = disposition.match(/filename="([^"]+)"/i);
+  const filename = match?.[1] || `${fallbackTitle || 'document'}.md`;
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+export function listVersions(id) {
+  return request(`/docs/${id}/versions`);
+}
+
+export function createVersion(id, label) {
+  return request(`/docs/${id}/versions`, {
+    method: 'POST',
+    body: label ? { label } : {},
+  });
+}
+
+export function restoreVersion(id, versionId) {
+  return request(`/docs/${id}/versions/${versionId}/restore`, {
+    method: 'POST',
+  });
+}
+
+export function listComments(id) {
+  return request(`/docs/${id}/comments`);
+}
+
+export function createComment(id, payload) {
+  return request(`/docs/${id}/comments`, {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function updateCommentStatus(id, commentId, status) {
+  return request(`/docs/${id}/comments/${commentId}`, {
+    method: 'PATCH',
+    body: { status },
+  });
+}
+
+export function deleteComment(id, commentId) {
+  return request(`/docs/${id}/comments/${commentId}`, {
+    method: 'DELETE',
+  });
+}

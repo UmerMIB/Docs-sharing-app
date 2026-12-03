@@ -17,6 +17,34 @@ const shareEntrySchema = new mongoose.Schema(
   { _id: false }
 );
 
+const versionEntrySchema = new mongoose.Schema({
+  title: {
+    type: String,
+    required: true,
+    trim: true,
+    maxlength: 200,
+  },
+  content: {
+    type: String,
+    default: '',
+  },
+  savedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    required: true,
+  },
+  label: {
+    type: String,
+    default: '',
+    trim: true,
+    maxlength: 100,
+  },
+  createdAt: {
+    type: Date,
+    default: Date.now,
+  },
+});
+
 const documentSchema = new mongoose.Schema(
   {
     title: {
@@ -38,6 +66,10 @@ const documentSchema = new mongoose.Schema(
     },
     sharedWith: {
       type: [shareEntrySchema],
+      default: [],
+    },
+    versions: {
+      type: [versionEntrySchema],
       default: [],
     },
   },

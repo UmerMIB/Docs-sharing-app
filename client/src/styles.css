@@ -829,3 +829,268 @@ a {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Workspace, History, Comments & Print */
+.editor-workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+}
+
+.print-doc-title {
+  display: none;
+}
+
+.modal-card-wide {
+  max-width: 620px;
+}
+
+.version-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.version-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 7px;
+  background: #f9fafb;
+}
+
+.version-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.version-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.version-title {
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: #111827;
+}
+
+.version-meta {
+  font-size: 0.78rem;
+  color: #6b7280;
+  margin-top: 0.15rem;
+}
+
+.version-preview {
+  margin: 0.35rem 0 0;
+  font-size: 0.82rem;
+  color: #4b5563;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.comments-sidebar {
+  width: 340px;
+  flex-shrink: 0;
+  background: #ffffff;
+  border-left: 1px solid #e5e7eb;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  max-height: calc(100vh - 95px);
+  overflow-y: auto;
+}
+
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.sidebar-header h2 {
+  margin: 0;
+  font-size: 0.98rem;
+  color: #111827;
+}
+
+.comment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.comment-form input,
+.comment-form textarea {
+  width: 100%;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.mode-tabs,
+.filter-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.mode-tab {
+  padding: 0.28rem 0.6rem;
+  border: 1px solid #d1d5db;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #4b5563;
+  font-size: 0.78rem;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.mode-tab.is-active {
+  background: #e0f2fe;
+  border-color: #7dd3fc;
+  color: #0369a1;
+  font-weight: 600;
+}
+
+.comment-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.comment-card {
+  padding: 0.7rem 0.75rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 7px;
+  background: #f9fafb;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.comment-suggestion {
+  border-left: 3px solid #f59e0b;
+}
+
+.comment-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  color: #6b7280;
+}
+
+.comment-meta strong {
+  color: #111827;
+}
+
+.comment-badges {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.comment-quote {
+  margin: 0;
+  padding: 0.25rem 0.5rem;
+  border-left: 2px solid #9ca3af;
+  background: #ffffff;
+  color: #4b5563;
+  font-size: 0.8rem;
+}
+
+.comment-suggestion-text {
+  margin: 0;
+  padding: 0.3rem 0.5rem;
+  border-radius: 4px;
+  background: #fef3c7;
+  color: #78350f;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.comment-body {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #1f2937;
+}
+
+.comment-actions {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  margin-top: 0.2rem;
+}
+
+@media (max-width: 900px) {
+  .editor-header {
+    flex-wrap: wrap;
+  }
+
+  .editor-workspace {
+    flex-direction: column;
+  }
+
+  .comments-sidebar {
+    width: 100%;
+    max-height: none;
+    border-left: none;
+    border-top: 1px solid #e5e7eb;
+  }
+}
+
+@media print {
+  .editor-header,
+  .editor-toolbar,
+  .comments-sidebar,
+  .conflict-banner {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff;
+  }
+
+  .editor-canvas {
+    padding: 0;
+  }
+
+  .editor-page {
+    max-width: 100%;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+  }
+
+  .print-doc-title {
+    display: block;
+    margin: 0 0 1rem;
+    font-size: 1.9rem;
+  }
+
+  .ProseMirror {
+    min-height: 0;
+  }
+}

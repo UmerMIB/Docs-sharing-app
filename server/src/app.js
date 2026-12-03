@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import { config } from './config.js';
 import authRouter from './routes/auth.js';
 import documentsRouter from './routes/documents.js';
+import docExtrasRouter from './routes/docExtras.js';
 import { errorHandler } from './middleware/error.js';
 
 export const app = express();
@@ -20,6 +21,7 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api/auth', authRouter);
 app.use('/api/docs', documentsRouter);
+app.use('/api/docs', docExtrasRouter);
 
 if (config.NODE_ENV === 'production') {
   const clientDist = path.resolve(import.meta.dirname, '../../client/dist');
