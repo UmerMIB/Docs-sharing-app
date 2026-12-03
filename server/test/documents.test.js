@@ -255,4 +255,43 @@ describe('Documents API', () => {
       .send({ content: '<p>Blocked again</p>' });
     expect(carolPatchAfterDowngrade.status).toBe(403);
   });
+
+  it('7. detects concurrent edits with expectedUpdatedAt (409) and allows force overwrite', async () => {
+    const createRes = await aliceAgent
+      .post('/api/docs')
+      .send({ title: 'Concurrency Doc' });
+    expect(createRes.status).toBe(201);
+    const docId = createRes.body.id;
+
+    const shareRes = await aliceAgent
+      .post(`/api/docs/${docId}/share`)
+      .send({ email: bob.email, role: 'editor' });
+    expect(shareRes.status).toBe(200);
+    const staleUpdatedAt = shareRes.body.updatedAt;
+
+    // Bob saves a valid update matching expectedUpdatedAt
+    const bobSave = await bobAgent
+      .patch(`/api/docs/${docId}`)
+      .send({ content: '<p>Bob version</p>', expectedUpdatedAt: staleUpdatedAt });
+    expect(bobSave.status).toBe(200);
+    expect(bobSave.body.updatedAt).not.toBe(staleUpdatedAt);
+
+    // Alice tries to save using her stale timestamp -> 409 Conflict
+    const aliceStaleSave = await aliceAgent
+      .patch(`/api/docs/${docId}`)
+      .send({ content: '<p>Alice stale version</p>', expectedUpdatedAt: staleUpdatedAt });
+    expect(aliceStaleSave.status).toBe(409);
+
+    // Verify Bob's content was NOT overwritten
+    const afterConflict = await aliceAgent.get(`/api/docs/${docId}`);
+    expect(afterConflict.status).toBe(200);
+    expect(afterConflict.body.content).toBe('<p>Bob version</p>');
+
+    // Alice force-overwrites by omitting expectedUpdatedAt
+    const aliceForceSave = await aliceAgent
+      .patch(`/api/docs/${docId}`)
+      .send({ content: '<p>Alice intentional overwrite</p>' });
+    expect(aliceForceSave.status).toBe(200);
+    expect(aliceForceSave.body.content).toBe('<p>Alice intentional overwrite</p>');
+  });
 });

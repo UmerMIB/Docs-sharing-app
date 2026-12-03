@@ -8,7 +8,7 @@ A lightweight collaborative document editor built on the MERN stack (MongoDB, Ex
 ## Features Built
 
 - **Authentication:** Seeded accounts with email + password login, bcryptjs hashing, and JWT stored in an `httpOnly`, `sameSite: 'lax'` cookie (`secure` in production). Login is rate-limited.
-- **Document Management:** Create, rename (autosaves on blur/Enter), edit, autosave (~800 ms debounce with `Saving… / Saved / Save failed (retry)` indicator), reopen, and delete (owner only with inline confirmation).
+- **Document Management & Conflict Safety:** Create, rename (autosaves on blur/Enter), edit, autosave (~800 ms debounce with `Saving… / Saved / Save failed (retry)` indicator), reopen, and delete (owner only with inline confirmation). Saves include an **optimistic concurrency check** (`expectedUpdatedAt` -> `409 Conflict`) so collaborators get an inline **Reload latest / Overwrite with mine** prompt instead of silently clobbering each other's edits.
 - **Rich-Text Editor:** Tiptap 3 toolbar supporting **Bold**, *Italic*, <u>Underline</u>, Headings (`H1`, `H2`, `H3`), bullet lists, and numbered lists.
 - **File Import:** Upload `.txt`, `.md`, or `.docx` files (**max 2 MB**) to convert them on the server into new editable documents. Nothing is stored in object/file storage—only the sanitized HTML document is persisted in MongoDB.
 - **Sharing & Role-Based Access Control (Stretch Enhancement):** Home page splits documents into **My documents** and **Shared with me** (displaying `Can edit` or `View only` badges). Owners can share by email with either **`editor`** or **`viewer`** permissions, switch a collaborator's role live, or remove them. Viewers get a clean read-only editor (`Toolbar` hidden, title locked) and `403` on write attempts; unauthorized users get `404` so document IDs cannot be enumerated.
@@ -20,7 +20,7 @@ A lightweight collaborative document editor built on the MERN stack (MongoDB, Ex
 - **Maximum size:** `2 MB`
 
 ### Deliberate Scope Cuts
-- Real-time collaboration / WebSockets / presence cursors (concurrent edits are **last-write-wins**)
+- Real-time character-by-character CRDT sync / WebSockets / presence cursors (handled pragmatically via optimistic `409` conflict detection instead)
 - Comments, suggestion mode, and document version history
 - User sign-up, password reset, binary file attachments, export, dark mode, and i18n
 

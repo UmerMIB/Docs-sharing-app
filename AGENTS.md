@@ -17,7 +17,7 @@ A lightweight Google-Docs-style editor. Three seeded users log in with email and
 
 **Not building. Do not add these, even if they seem easy:**
 real-time collaboration or websockets, comments, version history, sign-up or password reset, file attachments or storage, export, dark mode, i18n, a state-management library, a UI component library.
-Concurrent edits are **last-write-wins**. This is a documented tradeoff, not a bug.
+Concurrent edits use **optimistic concurrency (`expectedUpdatedAt` -> `409 Conflict` with Reload / Overwrite)** rather than WebSockets/CRDTs.
 
 ## 3. Stack (pinned, do not upgrade or swap)
 - Runtime: **Node 24 LTS**, ES modules (`"type": "module"`), **JavaScript** (no TypeScript, to save time; validate with zod at the boundaries instead).
@@ -70,7 +70,7 @@ Return **404 (not 403)** when a user can't access a document, so we don't reveal
 | POST | /docs | `{title?}` | 201, owner = me |
 | POST | /docs/import | multipart `file` | `.txt/.md/.docx` only, ≤2 MB, 201 new doc |
 | GET | /docs/:id | | full doc + `role` + `isOwner` + `canEdit` + populated `sharedWith` (`{id,name,email,role}`) |
-| PATCH | /docs/:id | `{title?, content?}` | owner or editor (`403` for viewer), content sanitized |
+| PATCH | /docs/:id | `{title?, content?, expectedUpdatedAt?}` | owner or editor (`403` for viewer, `409` if stale `expectedUpdatedAt`), content sanitized |
 | DELETE | /docs/:id | | owner only, 204 |
 | POST | /docs/:id/share | `{email, role?}` | owner only (`role`: `'editor'` default or `'viewer'`). Upserts role if already shared; 404 unknown email, 400 self-share |
 | DELETE | /docs/:id/share/:userId | | owner only |

@@ -14,6 +14,8 @@ export default function Editor() {
   const [loadError, setLoadError] = useState('');
   const [saveStatus, setSaveStatus] = useState('idle');
   const [saveError, setSaveError] = useState('');
+  const [hasConflict, setHasConflict] = useState(false);
+  const [reloading, setReloading] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
 
   const canEdit = doc ? doc.canEdit !== false : false;
@@ -23,40 +25,78 @@ export default function Editor() {
   const loadedRef = useRef(false);
   const canEditRef = useRef(false);
   const syncedDocIdRef = useRef(null);
+  const updatedAtRef = useRef(null);
+  const savingRef = useRef(false);
+  const queuedSaveRef = useRef(false);
+  const conflictRef = useRef(false);
   const timerRef = useRef(null);
   const draftRef = useRef({ title: '', content: '' });
   const savedRef = useRef({ title: '', content: '' });
 
   canEditRef.current = canEdit;
 
-  async function performSave(targetId = docIdRef.current) {
+  async function performSave(targetId = docIdRef.current, { force = false } = {}) {
     clearTimeout(timerRef.current);
     timerRef.current = null;
     if (!loadedRef.current || !canEditRef.current) return;
+    if (conflictRef.current && !force) return;
+    if (savingRef.current) {
+      queuedSaveRef.current = true;
+      return;
+    }
 
     const nextTitle = draftRef.current.title.trim() || 'Untitled document';
     const nextContent = draftRef.current.content;
-    if (nextTitle === savedRef.current.title && nextContent === savedRef.current.content) return;
+    if (!force && nextTitle === savedRef.current.title && nextContent === savedRef.current.content) {
+      return;
+    }
 
+    savingRef.current = true;
     setSaveStatus('saving');
     setSaveError('');
     try {
-      await updateDoc(targetId, { title: nextTitle, content: nextContent });
+      const payload = { title: nextTitle, content: nextContent };
+      if (!force && updatedAtRef.current) {
+        payload.expectedUpdatedAt = updatedAtRef.current;
+      }
+      const updated = await updateDoc(targetId, payload);
       if (!mountedRef.current || docIdRef.current !== targetId) return;
+      updatedAtRef.current = updated.updatedAt;
       savedRef.current = { title: nextTitle, content: nextContent };
+      conflictRef.current = false;
+      setHasConflict(false);
+      setDoc(updated);
       const currentTitle = draftRef.current.title.trim() || 'Untitled document';
       if (currentTitle === nextTitle && draftRef.current.content === nextContent) {
         setSaveStatus('saved');
       }
     } catch (err) {
       if (!mountedRef.current || docIdRef.current !== targetId) return;
-      setSaveStatus('error');
-      setSaveError(err.message || 'Save failed');
+      if (err.status === 409) {
+        conflictRef.current = true;
+        queuedSaveRef.current = false;
+        setHasConflict(true);
+        setSaveStatus('conflict');
+      } else {
+        setSaveStatus('error');
+        setSaveError(err.message || 'Save failed');
+      }
+    } finally {
+      savingRef.current = false;
+      if (
+        queuedSaveRef.current &&
+        mountedRef.current &&
+        docIdRef.current === targetId &&
+        !conflictRef.current
+      ) {
+        queuedSaveRef.current = false;
+        performSave(targetId);
+      }
     }
   }
 
   function scheduleSave() {
-    if (!canEditRef.current) return;
+    if (!canEditRef.current || conflictRef.current) return;
     clearTimeout(timerRef.current);
     const targetId = docIdRef.current;
     timerRef.current = setTimeout(() => performSave(targetId), 800);
@@ -85,10 +125,15 @@ export default function Editor() {
     docIdRef.current = id;
     loadedRef.current = false;
     syncedDocIdRef.current = null;
+    updatedAtRef.current = null;
+    savingRef.current = false;
+    queuedSaveRef.current = false;
+    conflictRef.current = false;
     clearTimeout(timerRef.current);
     setLoading(true);
     setLoadError('');
     setDoc(null);
+    setHasConflict(false);
     setShareOpen(false);
     setSaveStatus('idle');
     setSaveError('');
@@ -97,6 +142,7 @@ export default function Editor() {
       .then((data) => {
         if (!active) return;
         const initialTitle = data.title || 'Untitled document';
+        updatedAtRef.current = data.updatedAt;
         draftRef.current = { title: initialTitle, content: data.content || '' };
         savedRef.current = { title: initialTitle, content: data.content || '' };
         setTitle(initialTitle);
@@ -132,6 +178,39 @@ export default function Editor() {
     savedRef.current.content = html;
     loadedRef.current = true;
   }, [editor, doc]);
+
+  async function handleReloadLatest() {
+    setReloading(true);
+    setSaveError('');
+    try {
+      const fresh = await getDoc(id);
+      if (!mountedRef.current) return;
+      const nextTitle = fresh.title || 'Untitled document';
+      updatedAtRef.current = fresh.updatedAt;
+      conflictRef.current = false;
+      setHasConflict(false);
+      setTitle(nextTitle);
+      setDoc(fresh);
+      if (editor) {
+        loadedRef.current = false;
+        editor.commands.setContent(fresh.content || '', { emitUpdate: false });
+        const html = editor.getHTML();
+        draftRef.current = { title: nextTitle, content: html };
+        savedRef.current = { title: nextTitle, content: html };
+        loadedRef.current = true;
+      }
+      setSaveStatus('saved');
+    } catch (err) {
+      if (mountedRef.current) setSaveError(err.message || 'Failed to reload');
+    } finally {
+      if (mountedRef.current) setReloading(false);
+    }
+  }
+
+  function handleDocUpdated(updated) {
+    updatedAtRef.current = updated.updatedAt;
+    setDoc(updated);
+  }
 
   function handleTitleChange(e) {
     if (!canEdit) return;
@@ -203,6 +282,7 @@ export default function Editor() {
             <span className={`save-status save-status-${saveStatus}`} role="status">
               {saveStatus === 'saving' && 'Saving…'}
               {saveStatus === 'saved' && 'Saved'}
+              {saveStatus === 'conflict' && 'Conflict detected'}
               {saveStatus === 'error' && (
                 <>
                   <span title={saveError}>Save failed</span>
@@ -225,6 +305,31 @@ export default function Editor() {
         </div>
       </header>
 
+      {hasConflict && canEdit && (
+        <div className="conflict-banner" role="alert">
+          <span>
+            <strong>Save conflict:</strong> Another collaborator saved newer changes to this document.
+          </span>
+          <div className="conflict-actions">
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={handleReloadLatest}
+              disabled={reloading}
+            >
+              {reloading ? 'Reloading…' : 'Reload latest'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => performSave(id, { force: true })}
+            >
+              Overwrite with mine
+            </button>
+          </div>
+        </div>
+      )}
+
       {canEdit && <Toolbar editor={editor} />}
 
       <main className="editor-canvas">
@@ -234,7 +339,7 @@ export default function Editor() {
       </main>
 
       {shareOpen && doc.isOwner && (
-        <ShareDialog doc={doc} onUpdated={setDoc} onClose={() => setShareOpen(false)} />
+        <ShareDialog doc={doc} onUpdated={handleDocUpdated} onClose={() => setShareOpen(false)} />
       )}
     </div>
   );

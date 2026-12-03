@@ -21,8 +21,10 @@
   - Fixed `deriveTitle` in `importFile.js` to strip raw `path.extname` before lowercasing so uppercase extensions (`.MD`) are stripped properly, and updated `.txt` expectations for `sanitize-html` `<br />` normalization.
   - **Rejected Markdown/Print stretch in favor of Role-Based Sharing (`viewer` / `editor`):** Critiqued the initial stretch recommendation (spotting an 800 ms debounce stale-export race, Tiptap `<li><p>` conversion pitfalls, and thin `window.print()` rubric value) and implemented full-stack `owner`/`editor`/`viewer` permissions instead.
 
+  - **Added stateless optimistic concurrency (`409`) without WebSockets:** Hardened `PATCH /api/docs/:id` with atomic `expectedUpdatedAt` checks (monotonically advancing `updatedAt` to prevent sub-millisecond collisions) and serialized client `performSave` calls + synced `ShareDialog` updates so fast typing or sharing never triggers false self-conflicts.
+
 ## 4. How Correctness, UX Quality, and Reliability Were Verified
-- **Automated backend suite (`npm test`):** 6/6 Vitest + Supertest integration tests passing against `mongodb-memory-server` (unauthenticated 401, private doc 404 isolation, share/unshare + editor 403 on share/delete, `<script>` HTML sanitization, `.md`/`.txt` import + `.exe` 400 rejection, and `viewer` vs `editor` role enforcement + live role upgrades/downgrades).
+- **Automated backend suite (`npm test`):** 7/7 Vitest + Supertest integration tests passing against `mongodb-memory-server` (unauthenticated 401, private doc 404 isolation, share/unshare + editor 403 on share/delete, `<script>` HTML sanitization, `.md`/`.txt` import + `.exe` 400 rejection, `viewer` vs `editor` role enforcement, and `409` optimistic concurrency conflict detection + force overwrite).
 - **Client production build (`npm run build`):** Vite 8 production bundle (`152 modules`) built cleanly with zero errors.
 - **Production-mode E2E verification:** Verified `seed.js` idempotency (2 runs → 3 users, 1 welcome doc), Express 5 serving `client/dist` + SPA fallback, real multipart uploads for `.md`, `.txt`, and a generated `.docx` archive, plus full Alice/Bob edit-and-share cycle.
 - **Sceptic audit:** Checked `git diff` / `git grep` for hardcoded secrets, `window.alert`/`confirm`, and file ownership boundaries before every wave commit.

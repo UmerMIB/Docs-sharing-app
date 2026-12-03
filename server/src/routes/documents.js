@@ -24,6 +24,7 @@ const createDocSchema = z.object({
 const updateDocSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(),
   content: z.string().max(500_000).optional(),
+  expectedUpdatedAt: z.string().min(1).optional(),
 });
 
 const shareSchema = z.object({
@@ -169,9 +170,20 @@ router.get('/:id', async (req, res) => {
 
 router.patch('/:id', async (req, res) => {
   assertValidId(req.params.id);
-  const { title, content } = updateDocSchema.parse(req.body ?? {});
+  const { title, content, expectedUpdatedAt } = updateDocSchema.parse(req.body ?? {});
 
-  const existing = await Document.findById(req.params.id).select('owner sharedWith').lean();
+  let expectedDate;
+  if (expectedUpdatedAt !== undefined) {
+    const ms = Date.parse(expectedUpdatedAt);
+    if (Number.isNaN(ms)) {
+      throw new AppError(400, 'Invalid expectedUpdatedAt timestamp');
+    }
+    expectedDate = new Date(ms);
+  }
+
+  const existing = await Document.findById(req.params.id)
+    .select('owner sharedWith updatedAt')
+    .lean();
   if (!existing || !canAccess(existing, req.user.id)) {
     throw new AppError(404, 'Document not found');
   }
@@ -183,17 +195,40 @@ router.patch('/:id', async (req, res) => {
   if (title !== undefined) updates.title = title;
   if (content !== undefined) updates.content = sanitizeContent(content);
 
+  if (Object.keys(updates).length === 0) {
+    const unchanged = await populateDoc(Document.findById(req.params.id));
+    if (!unchanged) {
+      throw new AppError(404, 'Document not found');
+    }
+    return res.json(serializeFullDoc(unchanged, req.user.id));
+  }
+
+  if (expectedDate && existing.updatedAt.getTime() !== expectedDate.getTime()) {
+    throw new AppError(409, 'Document was updated by another collaborator', {
+      latestUpdatedAt: existing.updatedAt,
+    });
+  }
+
+  updates.updatedAt = new Date(Math.max(Date.now(), existing.updatedAt.getTime() + 1));
+  const filter = expectedDate
+    ? { _id: req.params.id, updatedAt: expectedDate }
+    : { _id: req.params.id };
+
   const updated = await populateDoc(
-    Object.keys(updates).length > 0
-      ? Document.findByIdAndUpdate(
-          req.params.id,
-          { $set: updates },
-          { returnDocument: 'after', runValidators: true }
-        )
-      : Document.findById(req.params.id)
+    Document.findOneAndUpdate(
+      filter,
+      { $set: updates },
+      { returnDocument: 'after', runValidators: true, timestamps: false }
+    )
   );
 
   if (!updated) {
+    const stillExists = await Document.findById(req.params.id).select('updatedAt').lean();
+    if (stillExists && expectedDate) {
+      throw new AppError(409, 'Document was updated by another collaborator', {
+        latestUpdatedAt: stillExists.updatedAt,
+      });
+    }
     throw new AppError(404, 'Document not found');
   }
 

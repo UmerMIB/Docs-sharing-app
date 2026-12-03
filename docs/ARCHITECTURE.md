@@ -50,9 +50,9 @@ List queries (`GET /api/docs`) project out `content` and sort by `updatedAt` des
 
 ## 5. Prioritization & Tradeoffs
 
-- **Last-write-wins concurrency:** Chosen over WebSockets/CRDTs so core document CRUD, rich text, import, role-based sharing (`owner` / `editor` / `viewer`), persistence, tests, and deployment are rock-solid within a 4–6 hour timebox.
+- **Optimistic concurrency (`409`) instead of WebSockets/CRDTs:** Rather than introducing stateful WebSockets or silent last-write-wins data loss, `PATCH /api/docs/:id` checks `expectedUpdatedAt` atomically (with strictly monotonic millisecond advancement) and returns `409 Conflict` when another collaborator saved first. The editor surfaces an inline **Reload latest / Overwrite with mine** banner while keeping the stack stateless over HTTP.
 - **Stretch enhancement delivered:** Role-based sharing permissions (`viewer` vs `editor`) enforced across Mongoose schema, API write guards, automated tests, and read-only Tiptap UI.
 - **What I would build next (2–4 hours):**
-  1. Optimistic concurrency check (`updatedAt` / version field on `PATCH`) to warn before overwriting a collaborator's newer save.
-  2. Lightweight document version history with one-click restore.
+  1. Real-time collaborative editing and live presence cursors via Yjs CRDTs + WebSockets.
+  2. Lightweight document version history with periodic snapshots and one-click restore.
   3. Markdown / `.docx` export.
