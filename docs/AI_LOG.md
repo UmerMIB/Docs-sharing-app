@@ -9,3 +9,8 @@ This log tracks AI usage per wave (what was generated, what was changed or rejec
 - **Dependencies added (beyond section 3 list):** `concurrently@10.1.0` (runs server and client dev processes together in `npm run dev`); `@vitejs/plugin-react@6.3.1` (provides Vite's React JSX transform and Fast Refresh).
 
 
+
+## Wave 1 (A1 Server Core + B1 Client Core)
+- **A1 (Server Core):** Generated Mongoose `User`/`Document` models, JWT cookie auth + rate-limited login, document CRUD with server-side HTML sanitization, central error middleware, idempotent seed script, and integration tests 1–4. Adjusted `express-rate-limit` to delegate to `AppError(429, ...)` for consistent error JSON and used Mongoose 9 `{ returnDocument: 'after' }`.
+- **B1 (Client Core):** Generated `api.js`, `auth.jsx`, `main.jsx` (React Router 8), `Login.jsx`, `Home.jsx`, `Editor.jsx`, `Toolbar.jsx` (Tiptap 3), and `styles.css`. Used Tiptap 3 `useEditorState` for reactive toolbar states and synced normalized HTML on load to prevent spurious PATCHes.
+- **Verified:** `npm test` (4/4 passing via Vitest + Supertest + `mongodb-memory-server`) and `npm run build` (150 modules built in 481 ms).

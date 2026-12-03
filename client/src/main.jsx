@@ -1,38 +1,61 @@
-import { StrictMode, useEffect, useState } from 'react';
+import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
+import { AuthProvider, useAuth } from './auth.jsx';
+import Login from './pages/Login.jsx';
+import Home from './pages/Home.jsx';
+import Editor from './pages/Editor.jsx';
 import './styles.css';
 
-function App() {
-  const [status, setStatus] = useState('checking...');
-
-  useEffect(() => {
-    let active = true;
-    fetch('/api/health')
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
-      })
-      .then((data) => {
-        if (active) setStatus(data.ok ? 'ok' : 'unexpected response');
-      })
-      .catch((err) => {
-        if (active) setStatus(`error: ${err.message}`);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  return (
-    <main className="scaffold-shell">
-      <h1>Ajaia Docs</h1>
-      <p>API health: {status}</p>
-    </main>
-  );
+function RequireAuth({ children }) {
+  const { user, loading } = useAuth();
+  if (loading) return <div className="loading-state">Checking session…</div>;
+  if (!user) return <Navigate to="/login" replace />;
+  return children;
 }
+
+function PublicOnly({ children }) {
+  const { user, loading } = useAuth();
+  if (loading) return <div className="loading-state">Checking session…</div>;
+  if (user) return <Navigate to="/" replace />;
+  return children;
+}
+
+const router = createBrowserRouter([
+  {
+    path: '/login',
+    element: (
+      <PublicOnly>
+        <Login />
+      </PublicOnly>
+    ),
+  },
+  {
+    path: '/',
+    element: (
+      <RequireAuth>
+        <Home />
+      </RequireAuth>
+    ),
+  },
+  {
+    path: '/docs/:id',
+    element: (
+      <RequireAuth>
+        <Editor />
+      </RequireAuth>
+    ),
+  },
+  {
+    path: '*',
+    element: <Navigate to="/" replace />,
+  },
+]);
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <App />
+    <AuthProvider>
+      <RouterProvider router={router} />
+    </AuthProvider>
   </StrictMode>
 );

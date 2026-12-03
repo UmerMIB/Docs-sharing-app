@@ -3,6 +3,9 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { config } from './config.js';
+import authRouter from './routes/auth.js';
+import documentsRouter from './routes/documents.js';
+import { errorHandler } from './middleware/error.js';
 
 export const app = express();
 
@@ -14,6 +17,9 @@ app.use(cookieParser());
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true });
 });
+
+app.use('/api/auth', authRouter);
+app.use('/api/docs', documentsRouter);
 
 if (config.NODE_ENV === 'production') {
   const clientDist = path.resolve(import.meta.dirname, '../../client/dist');
@@ -28,15 +34,6 @@ app.use('/api', (_req, res) => {
   res.status(404).json({ error: { message: 'Not found' } });
 });
 
-app.use((err, _req, res, _next) => {
-  const status = err.status || err.statusCode || 500;
-  const isProd = config.NODE_ENV === 'production';
-  const message = status >= 500 && isProd ? 'Internal server error' : (err.message || 'Internal server error');
-  const error = { message };
-  if (err.details && (!isProd || status < 500)) {
-    error.details = err.details;
-  }
-  res.status(status).json({ error });
-});
+app.use(errorHandler);
 
 export default app;

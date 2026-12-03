@@ -1,0 +1,208 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router';
+import { EditorContent, useEditor } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import { getDoc, updateDoc } from '../api.js';
+import Toolbar from '../components/Toolbar.jsx';
+
+export default function Editor() {
+  const { id } = useParams();
+  const [doc, setDoc] = useState(null);
+  const [title, setTitle] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [saveStatus, setSaveStatus] = useState('idle');
+  const [saveError, setSaveError] = useState('');
+
+  const mountedRef = useRef(true);
+  const docIdRef = useRef(id);
+  const loadedRef = useRef(false);
+  const syncedDocIdRef = useRef(null);
+  const timerRef = useRef(null);
+  const draftRef = useRef({ title: '', content: '' });
+  const savedRef = useRef({ title: '', content: '' });
+
+  async function performSave(targetId = docIdRef.current) {
+    clearTimeout(timerRef.current);
+    timerRef.current = null;
+    if (!loadedRef.current) return;
+
+    const nextTitle = draftRef.current.title.trim() || 'Untitled document';
+    const nextContent = draftRef.current.content;
+    if (nextTitle === savedRef.current.title && nextContent === savedRef.current.content) return;
+
+    setSaveStatus('saving');
+    setSaveError('');
+    try {
+      await updateDoc(targetId, { title: nextTitle, content: nextContent });
+      if (!mountedRef.current || docIdRef.current !== targetId) return;
+      savedRef.current = { title: nextTitle, content: nextContent };
+      const currentTitle = draftRef.current.title.trim() || 'Untitled document';
+      if (currentTitle === nextTitle && draftRef.current.content === nextContent) {
+        setSaveStatus('saved');
+      }
+    } catch (err) {
+      if (!mountedRef.current || docIdRef.current !== targetId) return;
+      setSaveStatus('error');
+      setSaveError(err.message || 'Save failed');
+    }
+  }
+
+  function scheduleSave() {
+    clearTimeout(timerRef.current);
+    const targetId = docIdRef.current;
+    timerRef.current = setTimeout(() => performSave(targetId), 800);
+  }
+
+  const editor = useEditor({
+    extensions: [StarterKit.configure({ heading: { levels: [1, 2, 3] } })],
+    content: '',
+    onUpdate: ({ editor: ed }) => {
+      if (!loadedRef.current) return;
+      draftRef.current.content = ed.getHTML();
+      scheduleSave();
+    },
+  });
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    docIdRef.current = id;
+    loadedRef.current = false;
+    syncedDocIdRef.current = null;
+    clearTimeout(timerRef.current);
+    setLoading(true);
+    setLoadError('');
+    setDoc(null);
+    setSaveStatus('idle');
+    setSaveError('');
+
+    getDoc(id)
+      .then((data) => {
+        if (!active) return;
+        const initialTitle = data.title || 'Untitled document';
+        draftRef.current = { title: initialTitle, content: data.content || '' };
+        savedRef.current = { title: initialTitle, content: data.content || '' };
+        setTitle(initialTitle);
+        setDoc(data);
+        setSaveStatus('saved');
+      })
+      .catch((err) => {
+        if (active) setLoadError(err.message || 'Document not found');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+      clearTimeout(timerRef.current);
+    };
+  }, [id]);
+
+  useEffect(() => {
+    if (!editor || !doc || syncedDocIdRef.current === doc.id) return;
+    syncedDocIdRef.current = doc.id;
+    loadedRef.current = false;
+    editor.commands.setContent(doc.content || '', { emitUpdate: false });
+    const html = editor.getHTML();
+    draftRef.current.content = html;
+    savedRef.current.content = html;
+    loadedRef.current = true;
+  }, [editor, doc]);
+
+  function handleTitleChange(e) {
+    const val = e.target.value;
+    setTitle(val);
+    draftRef.current.title = val;
+    if (loadedRef.current) scheduleSave();
+  }
+
+  function handleTitleBlur() {
+    const normalized = draftRef.current.title.trim() || 'Untitled document';
+    if (normalized !== draftRef.current.title) {
+      setTitle(normalized);
+      draftRef.current.title = normalized;
+    }
+    if (loadedRef.current) performSave();
+  }
+
+  function handleTitleKeyDown(e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      e.currentTarget.blur();
+      editor?.commands.focus();
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="editor-shell">
+        <div className="loading-state">Loading document…</div>
+      </div>
+    );
+  }
+
+  if (loadError || !doc) {
+    return (
+      <div className="editor-shell">
+        <div className="editor-error-card">
+          <h1>Unable to open document</h1>
+          <p>{loadError || 'Document not found.'}</p>
+          <Link to="/" className="btn btn-primary">Back to Home</Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="editor-shell">
+      <header className="editor-header">
+        <div className="editor-header-left">
+          <Link to="/" className="btn btn-ghost btn-sm">← Home</Link>
+          <input
+            type="text"
+            className="doc-title-input"
+            value={title}
+            onChange={handleTitleChange}
+            onBlur={handleTitleBlur}
+            onKeyDown={handleTitleKeyDown}
+            maxLength={200}
+            aria-label="Document title"
+          />
+          <span className={`badge ${doc.isOwner ? 'badge-owner' : 'badge-shared'}`}>
+            {doc.isOwner ? 'Owner' : 'Shared'}
+          </span>
+          <span className={`save-status save-status-${saveStatus}`} role="status">
+            {saveStatus === 'saving' && 'Saving…'}
+            {saveStatus === 'saved' && 'Saved'}
+            {saveStatus === 'error' && (
+              <>
+                <span title={saveError}>Save failed</span>
+                <button type="button" className="retry-btn" onClick={() => performSave()}>
+                  Retry
+                </button>
+              </>
+            )}
+          </span>
+        </div>
+        <div className="editor-header-right" />
+      </header>
+
+      <Toolbar editor={editor} />
+
+      <main className="editor-canvas">
+        <div className="editor-page">
+          <EditorContent editor={editor} />
+        </div>
+      </main>
+    </div>
+  );
+}
