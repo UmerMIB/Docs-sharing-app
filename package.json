@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=24.0.0"
+    "node": "24.x"
   },
   "scripts": {
     "dev": "concurrently -n server,client -c blue,green \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
@@ -11,7 +11,7 @@
     "start": "npm --prefix server run start",
     "test": "npm --prefix server run test",
     "seed": "npm --prefix server run seed",
-    "install:all": "npm install && npm --prefix server install && npm --prefix client install"
+    "install:all": "npm install && npm --prefix server install && npm --prefix client install --include=dev"
   },
   "devDependencies": {
     "concurrently": "10.1.0"

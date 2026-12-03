@@ -4,7 +4,7 @@ Every AI agent working in this repo must read this file first. It is the single 
 **Timebox: ~3.5 hours total, the clock is running. A small working thing beats a big broken one.**
 
 ## 1. Product in one paragraph
-A lightweight Google-Docs-style editor. Three seeded users log in with email and password. A user can create, rename, edit (rich text), save and reopen documents. They can import a `.txt`, `.md` or `.docx` file as a new document. They can share a document with another user, who gets edit access. The home page shows two lists, **My documents** and **Shared with me**. It is deployed as one Render web service backed by MongoDB Atlas M0.
+A lightweight Google-Docs-style editor. Three seeded users log in with email and password. A user can create, rename, edit (rich text), save and reopen documents. They can import a `.txt`, `.md` or `.docx` file as a new document. They can share a document with another user, who gets edit access. The home page shows two lists, **My documents** and **Shared with me**. It is deployed as one Railway web service backed by MongoDB (MongoDB Atlas M0 or Railway MongoDB).
 
 ## 2. Scope
 **Building (in this order):**
@@ -47,7 +47,7 @@ Concurrent edits are **last-write-wins**. This is a documented tradeoff, not a b
   src/pages/Login.jsx  src/pages/Home.jsx  src/pages/Editor.jsx
   src/components/Toolbar.jsx  src/components/ShareDialog.jsx  src/components/ImportButton.jsx
 /docs ARCHITECTURE.md  AI_WORKFLOW.md  AI_LOG.md
-README.md  SUBMISSION.md  .env.example
+Dockerfile  .dockerignore  railway.json  README.md  SUBMISSION.md  .env.example
 ```
 
 ## 5. Data model
@@ -119,7 +119,7 @@ Error shape everywhere: `{ error: { message, details? } }`. Invalid ObjectId →
 | 2 | **A2** Import + share API (`importFile.js`, share/unshare routes), test 5 | server worker, `server/**` | `npm test` green, including test 5 | 30m |
 | 2 | **B2** ImportButton (shows "Supported: .txt, .md, .docx, max 2 MB") + ShareDialog (add by email, list, remove) | client worker, `client/**` | build passes, and the UI calls the section 6 endpoints | 30m |
 | 3 | **I** Integration check: run the full flow locally (Alice creates, formats, imports, shares; Bob sees it under Shared and edits; refresh keeps everything) and fix mismatches | orchestrator | the flow works, with the commands and output pasted | 15m |
-| 4 | **D** Deploy + docs: Render web service (build `npm run build`, start `npm start`), Atlas env vars, seed prod, README, ARCHITECTURE, AI_WORKFLOW, SUBMISSION | one worker | live URL works with the seeded users | 30m |
+| 4 | **D** Deploy + docs: Railway web service (`railway.json` + `Dockerfile`, start `npm start`), MongoDB env vars, seed prod, README, ARCHITECTURE, AI_WORKFLOW, SUBMISSION | one worker | live URL works with the seeded users | 30m |
 
 The human commits to git after each wave. Never start a wave until the previous wave's "done when" has evidence.
 

@@ -1,11 +1,11 @@
 # Submission Summary — Ajaia Docs
 
 ## Deliverables Checklist
-- **Source code:** Included in this repository (`server/`, `client/`, `render.yaml`, `AGENTS.md`)
+- **Source code:** Included in this repository (`server/`, `client/`, `railway.json`, `Dockerfile`, `AGENTS.md`)
 - **README with local setup & run instructions:** [`README.md`](./README.md)
 - **Architecture note:** [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)
 - **AI workflow note:** [`docs/AI_WORKFLOW.md`](./docs/AI_WORKFLOW.md) (detailed per-wave log in [`docs/AI_LOG.md`](./docs/AI_LOG.md))
-- **Live product URL:** `[TODO: INSERT RENDER LIVE URL]`
+- **Live product URL:** `[TODO: INSERT RAILWAY LIVE URL]`
 - **Walkthrough video URL:** `[TODO: INSERT UNLISTED LOOM / YOUTUBE URL]`
 - **Screenshots / Demo GIF:** `[TODO: ADD IF NEEDED OR NOTE SINGLE-COMMAND SETUP]`
 
@@ -15,7 +15,7 @@
 - `carol@ajaia.test` (Unshared third user)
 - **Password:** `[TODO: INSERT CHOSEN SEED_PASSWORD]` *(never committed in source code; configured via `SEED_PASSWORD` during seeding)*
 
-> Note: Hosted on Render's free tier; initial request after idle may take ~50 seconds to wake up.
+> Note: Hosted as a containerized Node 24 LTS web service on Railway (`railway.json` + `Dockerfile`).
 
 ## What Is Working
 - Cookie-authenticated login/logout/session persistence (`/api/auth/*`) with rate-limited login and bcrypt password hashing.

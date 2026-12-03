@@ -16,7 +16,7 @@ Express 5 Server (Node 24 LTS)
    └── Mongoose 9 ODM ──▶ MongoDB Atlas M0
 ```
 
-**Why single-origin?** Deploying the built React bundle directly behind Express eliminates CORS configuration and cross-site (`SameSite=None`) cookie issues on Render + Atlas free tiers, while keeping development ergonomic via Vite's `/api` proxy.
+**Why single-origin?** Deploying the built React bundle directly behind Express eliminates CORS configuration and cross-site (`SameSite=None`) cookie issues on Railway, while keeping development ergonomic via Vite's `/api` proxy.
 
 ## 2. Data Model & Persistence
 

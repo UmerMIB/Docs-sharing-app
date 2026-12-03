@@ -2,8 +2,8 @@
 
 A lightweight collaborative document editor built on the MERN stack (MongoDB, Express 5, React 19, Node 24 LTS) with Tiptap 3 rich-text editing, server-side file import, and owner/editor document sharing.
 
-- **Live URL:** `[TODO: INSERT RENDER LIVE URL]`
-- **Cold-start note:** Deployed on Render's free tier, so the first request after inactivity may take ~50 seconds to wake up.
+- **Live URL:** `[TODO: INSERT RAILWAY LIVE URL]`
+- **Hosting:** Deployed as a single containerized Node 24 LTS service on Railway (`railway.json` + `Dockerfile`) with health checks on `/api/health`.
 
 ## Features Built
 
@@ -81,15 +81,21 @@ npm run build
 NODE_ENV=production npm start
 ```
 
-## Deploying to Render + MongoDB Atlas (Free Tier)
+## Deploying to Railway
 
-1. **MongoDB Atlas M0:** Create a free M0 cluster, create a database user, allow network access (`0.0.0.0/0` for Render free-tier dynamic IPs), and copy the `mongodb+srv://...` connection string.
-2. **Render Web Service:** Connect your GitHub repository using the included `render.yaml` Blueprint (or create a Web Service manually):
-   - **Build Command:** `npm run install:all && npm run build`
+1. **Database (`MONGODB_URI`):** Choose either:
+   - **Railway MongoDB:** In your Railway project, click **+ New → Database → Add MongoDB**, then reference `${{MongoDB.MONGO_URL}}` on the web service, **or**
+   - **MongoDB Atlas M0:** Create a free M0 cluster, create a database user, allow network access (`0.0.0.0/0` for Railway dynamic egress IPs), and copy the `mongodb+srv://...` URI.
+2. **Railway Web Service:** Create a new service from your GitHub repository (or run `railway up`). Railway automatically detects [`railway.json`](./railway.json) and builds [`Dockerfile`](./Dockerfile):
+   - **Builder:** `DOCKERFILE` (`node:24-bookworm-slim` multi-stage build)
    - **Start Command:** `npm start`
-   - **Health Check Path:** `/api/health`
-   - **Environment Variables:** `NODE_ENV=production`, `MONGODB_URI=<your-atlas-uri>`, `JWT_SECRET=<random-secret>`
-3. **Seed production database:** From your local terminal (pointing `MONGODB_URI` to Atlas) or Render Shell, run once:
+   - **Healthcheck Path:** `/api/health`
+   - **Variables:**
+     - `NODE_ENV=production`
+     - `MONGODB_URI=${{MongoDB.MONGO_URL}}` *(or your MongoDB Atlas URI)*
+     - `JWT_SECRET=<random-32+-char-secret>`
+   - Under **Settings → Networking**, click **Generate Domain** to expose the `*.up.railway.app` HTTPS URL.
+3. **Seed production database:** Run once from your local terminal (using your Atlas URI or `railway run` with the public Mongo URL):
    ```bash
-   MONGODB_URI="<your-atlas-uri>" JWT_SECRET="<any-16+-char-secret>" SEED_PASSWORD="<chosen-demo-password>" npm run seed
+   MONGODB_URI="<your-production-mongodb-uri>" JWT_SECRET="<any-16+-char-secret>" SEED_PASSWORD="<chosen-demo-password>" npm run seed
    ```
