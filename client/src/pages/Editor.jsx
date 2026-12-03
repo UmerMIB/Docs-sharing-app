@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { getDoc, updateDoc } from '../api.js';
+import ShareDialog from '../components/ShareDialog.jsx';
 import Toolbar from '../components/Toolbar.jsx';
 
 export default function Editor() {
@@ -13,6 +14,7 @@ export default function Editor() {
   const [loadError, setLoadError] = useState('');
   const [saveStatus, setSaveStatus] = useState('idle');
   const [saveError, setSaveError] = useState('');
+  const [shareOpen, setShareOpen] = useState(false);
 
   const mountedRef = useRef(true);
   const docIdRef = useRef(id);
@@ -81,6 +83,7 @@ export default function Editor() {
     setLoading(true);
     setLoadError('');
     setDoc(null);
+    setShareOpen(false);
     setSaveStatus('idle');
     setSaveError('');
 
@@ -193,7 +196,13 @@ export default function Editor() {
             )}
           </span>
         </div>
-        <div className="editor-header-right" />
+        <div className="editor-header-right">
+          {doc.isOwner && (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShareOpen(true)}>
+              Share
+            </button>
+          )}
+        </div>
       </header>
 
       <Toolbar editor={editor} />
@@ -203,6 +212,10 @@ export default function Editor() {
           <EditorContent editor={editor} />
         </div>
       </main>
+
+      {shareOpen && doc.isOwner && (
+        <ShareDialog doc={doc} onUpdated={setDoc} onClose={() => setShareOpen(false)} />
+      )}
     </div>
   );
 }

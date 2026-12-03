@@ -14,3 +14,8 @@ This log tracks AI usage per wave (what was generated, what was changed or rejec
 - **A1 (Server Core):** Generated Mongoose `User`/`Document` models, JWT cookie auth + rate-limited login, document CRUD with server-side HTML sanitization, central error middleware, idempotent seed script, and integration tests 1–4. Adjusted `express-rate-limit` to delegate to `AppError(429, ...)` for consistent error JSON and used Mongoose 9 `{ returnDocument: 'after' }`.
 - **B1 (Client Core):** Generated `api.js`, `auth.jsx`, `main.jsx` (React Router 8), `Login.jsx`, `Home.jsx`, `Editor.jsx`, `Toolbar.jsx` (Tiptap 3), and `styles.css`. Used Tiptap 3 `useEditorState` for reactive toolbar states and synced normalized HTML on load to prevent spurious PATCHes.
 - **Verified:** `npm test` (4/4 passing via Vitest + Supertest + `mongodb-memory-server`) and `npm run build` (150 modules built in 481 ms).
+
+## Wave 2 (A2 Import & Share API + B2 ImportButton & ShareDialog)
+- **A2 (Server Import & Share):** Added `importFile.js` (`.txt`, `.md`, `.docx` parsing + sanitization), Multer 2 MB memory upload, `POST /api/docs/import`, `POST /api/docs/:id/share`, `DELETE /api/docs/:id/share/:userId`, and upgraded `server/test/documents.test.js` to all 5 required tests. Fixed uppercase extension stripping in `deriveTitle` and `<br />` normalization expectations.
+- **B2 (Client Import & Share):** Added `ImportButton.jsx` (with `"Supported: .txt, .md, .docx, max 2 MB"` helper text and client-side pre-checks), `ShareDialog.jsx` (add/list/remove shared users, Escape/backdrop close), and wired both into `Home.jsx` and `Editor.jsx`.
+- **Verified:** `npm test` (5/5 passing) and `npm run build` (152 modules built in 172 ms).

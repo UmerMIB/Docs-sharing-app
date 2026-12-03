@@ -6,7 +6,6 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { app } from '../src/app.js';
 import { User } from '../src/models/User.js';
-import { Document } from '../src/models/Document.js';
 
 let mongoServer;
 let alice;
@@ -53,14 +52,14 @@ afterAll(async () => {
   }
 });
 
-describe('Documents API (Wave 1)', () => {
+describe('Documents API', () => {
   it('1. rejects unauthenticated GET /api/docs with 401', async () => {
     const res = await request(app).get('/api/docs');
     expect(res.status).toBe(401);
     expect(res.body.error?.message).toBeTruthy();
   });
 
-  it('2. isolates private docs and reveals shared docs in shared list without content', async () => {
+  it('2. isolates private docs and handles sharing rules via /share', async () => {
     const createRes = await aliceAgent
       .post('/api/docs')
       .send({ title: 'Project Plan' });
@@ -72,7 +71,28 @@ describe('Documents API (Wave 1)', () => {
     const bobDenied = await bobAgent.get(`/api/docs/${docId}`);
     expect(bobDenied.status).toBe(404);
 
-    await Document.findByIdAndUpdate(docId, { $addToSet: { sharedWith: bob._id } });
+    const selfShare = await aliceAgent
+      .post(`/api/docs/${docId}/share`)
+      .send({ email: alice.email });
+    expect(selfShare.status).toBe(400);
+
+    const unknownShare = await aliceAgent
+      .post(`/api/docs/${docId}/share`)
+      .send({ email: 'missing@ajaia.test' });
+    expect(unknownShare.status).toBe(404);
+
+    const shareRes = await aliceAgent
+      .post(`/api/docs/${docId}/share`)
+      .send({ email: bob.email });
+    expect(shareRes.status).toBe(200);
+    expect(shareRes.body.sharedWith).toHaveLength(1);
+    expect(shareRes.body.sharedWith[0].email).toBe(bob.email);
+
+    const duplicateShare = await aliceAgent
+      .post(`/api/docs/${docId}/share`)
+      .send({ email: bob.email });
+    expect(duplicateShare.status).toBe(200);
+    expect(duplicateShare.body.sharedWith).toHaveLength(1);
 
     const bobAllowed = await bobAgent.get(`/api/docs/${docId}`);
     expect(bobAllowed.status).toBe(200);
@@ -87,19 +107,32 @@ describe('Documents API (Wave 1)', () => {
     expect(bobList.body.shared[0]).not.toHaveProperty('content');
   });
 
-  it('3. prevents editor from deleting (403) and revokes access on unshare (404)', async () => {
+  it('3. prevents editor from sharing/deleting (403) and revokes access on unshare (404)', async () => {
     const createRes = await aliceAgent
       .post('/api/docs')
       .send({ title: 'Shared Draft' });
     expect(createRes.status).toBe(201);
     const docId = createRes.body.id;
 
-    await Document.findByIdAndUpdate(docId, { $addToSet: { sharedWith: bob._id } });
+    const shareRes = await aliceAgent
+      .post(`/api/docs/${docId}/share`)
+      .send({ email: bob.email });
+    expect(shareRes.status).toBe(200);
+
+    const bobShare = await bobAgent
+      .post(`/api/docs/${docId}/share`)
+      .send({ email: alice.email });
+    expect(bobShare.status).toBe(403);
+
+    const bobUnshare = await bobAgent.delete(`/api/docs/${docId}/share/${bob._id}`);
+    expect(bobUnshare.status).toBe(403);
 
     const bobDelete = await bobAgent.delete(`/api/docs/${docId}`);
     expect(bobDelete.status).toBe(403);
 
-    await Document.findByIdAndUpdate(docId, { $pull: { sharedWith: bob._id } });
+    const aliceUnshare = await aliceAgent.delete(`/api/docs/${docId}/share/${bob._id}`);
+    expect(aliceUnshare.status).toBe(200);
+    expect(aliceUnshare.body.sharedWith).toEqual([]);
 
     const bobAfterUnshare = await bobAgent.get(`/api/docs/${docId}`);
     expect(bobAfterUnshare.status).toBe(404);
@@ -118,5 +151,28 @@ describe('Documents API (Wave 1)', () => {
     expect(patchRes.status).toBe(200);
     expect(patchRes.body.content).not.toContain('<script>');
     expect(patchRes.body.content).toBe('<h1>Title</h1><p>Safe</p>');
+  });
+
+  it('5. imports .md and .txt buffers and rejects unsupported extensions', async () => {
+    const mdRes = await aliceAgent
+      .post('/api/docs/import')
+      .attach('file', Buffer.from('# Hello\n\nWorld', 'utf8'), 'notes.md');
+    expect(mdRes.status).toBe(201);
+    expect(mdRes.body.title).toBe('notes');
+    expect(mdRes.body.content).toContain('<h1>Hello</h1>');
+    expect(mdRes.body.content).toContain('<p>World</p>');
+
+    const txtRes = await aliceAgent
+      .post('/api/docs/import')
+      .attach('file', Buffer.from('Line 1\nLine 2 & <tag>\n\nPara 2', 'utf8'), 'plain.txt');
+    expect(txtRes.status).toBe(201);
+    expect(txtRes.body.title).toBe('plain');
+    expect(txtRes.body.content).toBe('<p>Line 1<br />Line 2 &amp; &lt;tag&gt;</p><p>Para 2</p>');
+
+    const exeRes = await aliceAgent
+      .post('/api/docs/import')
+      .attach('file', Buffer.from('MZ', 'utf8'), 'malware.exe');
+    expect(exeRes.status).toBe(400);
+    expect(exeRes.body.error?.message).toBeTruthy();
   });
 });

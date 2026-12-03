@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { createDoc, deleteDoc, listDocs } from '../api.js';
 import { useAuth } from '../auth.jsx';
+import ImportButton from '../components/ImportButton.jsx';
 
 function formatDate(iso) {
   if (!iso) return '';
@@ -122,7 +123,9 @@ export default function Home() {
           >
             {creating ? 'Creating…' : '+ New document'}
           </button>
-          <div className="home-actions-slot" />
+          <div className="home-actions-slot">
+            <ImportButton onError={setError} disabled={creating} />
+          </div>
         </div>
 
         {error && (
