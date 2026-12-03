@@ -232,6 +232,36 @@ a {
   border-color: #1a73e8;
 }
 
+.password-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-field input {
+  width: 100%;
+  padding-right: 2.5rem;
+}
+
+.password-toggle {
+  position: absolute;
+  right: 0.45rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem;
+  border: none;
+  background: transparent;
+  color: #6b7280;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.password-toggle:hover:not(:disabled) {
+  color: #1f2937;
+  background: #f3f4f6;
+}
+
 .auth-hint {
   margin-top: 1.4rem;
   padding-top: 1rem;
